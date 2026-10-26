@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 
 class EditPricesController:
-    def __init__(self, view: "EditPricesView", uow_factory_param=None):
+    def __init__(self, view: EditPricesView, uow_factory_param=None):
         container = getattr(view, "container", None)
         self.uow_factory = (
             uow_factory_param

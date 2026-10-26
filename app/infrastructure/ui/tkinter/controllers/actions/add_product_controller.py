@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 class AddProductController:
     _REQUIRED_FIELDS = ("nombre", "codigo", "precio", "stock")
 
-    def __init__(self, view: "AddProductsView", uow_factory_param=None):
+    def __init__(self, view: AddProductsView, uow_factory_param=None):
         container = getattr(view, "container", None)
         self.uow_factory = (
             uow_factory_param

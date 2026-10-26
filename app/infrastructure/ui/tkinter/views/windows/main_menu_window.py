@@ -18,7 +18,7 @@ from app.infrastructure.ui.tkinter.views.popups.settings_popup import SettingsPo
 class MainMenuRoutedView(StyledRoutedView):
     def __init__(self, master: RouterOutlet):
         super().__init__(master)
-        self.parent: "MainMenuWindow" = master.parent
+        self.parent: MainMenuWindow = master.parent
 
         self.button_theme = ttk.Button(
             master=self,

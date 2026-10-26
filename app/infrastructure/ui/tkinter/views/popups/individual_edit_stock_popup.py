@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 class IndividualEditStockPopup(BaseProjectPopupWindow, IHasTable):
     @property
-    def table(self) -> "SearchTable":
+    def table(self) -> SearchTable:
         return self._table
 
     def table_action(self, event):
@@ -31,7 +31,7 @@ class IndividualEditStockPopup(BaseProjectPopupWindow, IHasTable):
     def alphabetical_search_action(self):
         pass
 
-    def __init__(self, parent, controller: "IndividualEditStockController"):
+    def __init__(self, parent, controller: IndividualEditStockController):
         super().__init__(parent, width=1020, height=580)
         self.controller = controller
         self.title("Actualizar Stock de productos seleccionados")

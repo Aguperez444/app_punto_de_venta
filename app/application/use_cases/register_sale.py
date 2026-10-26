@@ -5,7 +5,7 @@ from datetime import datetime
 
 from app.application.ports.clock import IClock
 from app.application.ports.unit_of_work import UowFactory
-from app.domain.custom_errors import EmptySaleError, NotFoundProductError
+from app.domain.custom_errors import EmptySaleError, NotFoundProductError, VentaNoIdError
 from app.domain.models.detalle_venta import DetalleVenta
 from app.domain.models.producto import Producto
 from app.domain.models.venta import Venta
@@ -61,9 +61,11 @@ class RegisterSale:
             venta.validar_no_vacia()
             uow.sale_repo.save_new(venta)
 
-            for product in products_by_id.values():
-                uow.product_repo.set_stock(product.id_producto, product.stock)
+            for product_id, product in products_by_id.items():
+                uow.product_repo.set_stock(product_id, product.stock)
 
             uow.commit()
 
+        if venta.id_venta is None:
+            raise VentaNoIdError("La venta registrada no recibió un ID asignado.")
         return venta.id_venta

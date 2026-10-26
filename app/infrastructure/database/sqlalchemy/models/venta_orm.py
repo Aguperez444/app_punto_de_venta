@@ -26,7 +26,7 @@ class VentaORM(Base):
         Numeric(12, 2), nullable=False, default=Decimal("0.00")
     )
 
-    detalles: Mapped[list["DetalleVentaORM"]] = relationship(
+    detalles: Mapped[list[DetalleVentaORM]] = relationship(
         back_populates="venta",
         cascade="all, delete-orphan",
         lazy="joined",

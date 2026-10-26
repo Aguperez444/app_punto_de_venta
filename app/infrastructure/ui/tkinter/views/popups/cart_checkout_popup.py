@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 class CartCheckoutPopup(BaseProjectPopupWindow):
     """Popup de revisión y confirmación del carrito multi-producto."""
 
-    def __init__(self, parent, controller: "ShowProductController", cart: "SaleCart"):
+    def __init__(self, parent, controller: ShowProductController, cart: SaleCart):
         super().__init__(parent, width=960, height=540)
         self.controller = controller
         self.cart = cart

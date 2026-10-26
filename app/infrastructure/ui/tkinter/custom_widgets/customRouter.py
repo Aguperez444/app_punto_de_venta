@@ -1,5 +1,5 @@
 import tkinter as tk
-from typing import Optional, Type, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from app.infrastructure.ui.tkinter.views.windows.main_menu_window import MainMenuWindow
@@ -26,7 +26,7 @@ class RouterOutlet(tk.Frame):
         """
         super().__init__(master)
         self.parent = master
-        self.current_view: Optional[tk.Widget] = None
+        self.current_view: tk.Widget | None = None
         self.router = None
         self.pack(fill="both", expand=True)
 
@@ -38,7 +38,7 @@ class RouterOutlet(tk.Frame):
             except Exception:
                 pass
 
-    def set_view(self, view_class: Type[tk.Widget], params: Optional[dict] = None):
+    def set_view(self, view_class: type[tk.Widget], params: dict | None = None):
         """
         Renders the specified view in the outlet, replacing any existing view.
 

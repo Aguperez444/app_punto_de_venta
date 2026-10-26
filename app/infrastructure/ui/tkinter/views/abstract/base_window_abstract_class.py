@@ -184,7 +184,7 @@ class BaseProjectWindow(ttk.Window):
 class BaseProjectView(StyledRoutedView):
     """Base class for routed SPA views, providing common functionality."""
 
-    def __init__(self, master: "RouterOutlet"):
+    def __init__(self, master: RouterOutlet):
         super().__init__(master)
         self.parent = master.parent
         self.container = getattr(self.parent, "container", None)

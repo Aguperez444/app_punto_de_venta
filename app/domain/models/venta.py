@@ -17,7 +17,7 @@ class Venta:
         id_venta: int | None,
         total_price: Precio,
         fecha: datetime,
-        detalles: list["DetalleVenta"],
+        detalles: list[DetalleVenta],
     ):
         self._id_venta = id_venta
         self._total_price = total_price
@@ -42,7 +42,7 @@ class Venta:
         return subtotal.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     @classmethod
-    def nueva(cls, date: datetime | None = None) -> "Venta":
+    def nueva(cls, date: datetime | None = None) -> Venta:
         return cls(
             id_venta=None,
             fecha=date or datetime.now(),
@@ -50,7 +50,7 @@ class Venta:
             detalles=[],
         )
 
-    def agregar_detalle(self, detalle: "DetalleVenta") -> None:
+    def agregar_detalle(self, detalle: DetalleVenta) -> None:
         self._detalles.append(detalle)
         self.update_price()
 
@@ -66,7 +66,7 @@ class Venta:
         return self._total_price
 
     @property
-    def detalles(self) -> list["DetalleVenta"]:
+    def detalles(self) -> list[DetalleVenta]:
         return self._detalles
 
     def __repr__(self) -> str:

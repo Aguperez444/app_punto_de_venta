@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 class IndividualEditPricePopup(BaseProjectPopupWindow, IHasTable):
     @property
-    def table(self) -> "SearchTable":
+    def table(self) -> SearchTable:
         return self._table
 
     def table_action(self, event):
@@ -31,7 +31,7 @@ class IndividualEditPricePopup(BaseProjectPopupWindow, IHasTable):
     def alphabetical_search_action(self):
         pass
 
-    def __init__(self, parent, controller: "IndividualEditPriceController"):
+    def __init__(self, parent, controller: IndividualEditPriceController):
         super().__init__(parent, width=1080, height=620)
         self.controller = controller
 

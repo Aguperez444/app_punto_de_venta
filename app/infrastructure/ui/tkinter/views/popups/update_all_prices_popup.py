@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 class UpdateAllPricesPopup(BaseProjectPopupWindow):
-    def __init__(self, parent_window, controller: "UpdateAllPricesController"):
+    def __init__(self, parent_window, controller: UpdateAllPricesController):
         super().__init__(parent_window, width=560, height=255)
         self.controller = controller
 

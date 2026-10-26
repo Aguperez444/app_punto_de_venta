@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import quote_plus
 import ttkbootstrap as ttk
@@ -32,7 +31,7 @@ def build_postgres_url(host: str, port: str, database: str, user: str, password:
 class FindBddWindow(ttk.Window):
     """Asistente de configuración inicial de conexión a Base de Datos (PostgreSQL o SQLite)."""
 
-    def __init__(self, puntero_controller: "ProgramStartController", initial_url: str = ""):
+    def __init__(self, puntero_controller: ProgramStartController, initial_url: str = ""):
         super().__init__(themename="journal")
         self.title("Configurar conexión a la base de datos")
         self.geometry("820x500")

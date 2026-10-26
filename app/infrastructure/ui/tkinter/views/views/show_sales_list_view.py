@@ -310,7 +310,7 @@ class ShowSalesListView(BaseProjectView):
             self.next_btn_txt.set("Día siguiente ▶")
         self.realizar_busqueda_sale()
 
-    def pasar_al_cuadro_ventas(self, ventas_list: list[SaleSummaryDTO | "Venta"]):
+    def pasar_al_cuadro_ventas(self, ventas_list: list[SaleSummaryDTO | Venta]):
         self.cuadro.delete(*self.cuadro.get_children())
         for contador, item in enumerate(ventas_list):
             summary = item if isinstance(item, SaleSummaryDTO) else SaleSummaryDTO.from_domain(item)

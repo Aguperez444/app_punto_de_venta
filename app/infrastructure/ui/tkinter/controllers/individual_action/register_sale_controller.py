@@ -24,7 +24,7 @@ class RegisterSaleController:
         invoked_by_window,
         product_id: int,
         uow_factory_param=None,
-        cart: "SaleCart | None" = None,
+        cart: SaleCart | None = None,
     ):
         self.parent_controller = invoked_by_controller
         self.product_id = product_id

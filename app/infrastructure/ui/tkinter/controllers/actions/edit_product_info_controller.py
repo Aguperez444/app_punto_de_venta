@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 class EditProductInfoController:
-    def __init__(self, view: "EditProductInfoView", uow_factory_param=None):
+    def __init__(self, view: EditProductInfoView, uow_factory_param=None):
         self.view = view
         container = getattr(view, "container", None)
         self.uow_factory = (

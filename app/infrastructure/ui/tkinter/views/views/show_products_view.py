@@ -63,10 +63,10 @@ class ShowProductsView(BaseProjectView, IHasTable, MixinTableNavigation):
         self.controller.finished_init()
 
     @property
-    def table(self) -> "SearchTable":
+    def table(self) -> SearchTable:
         return self._table
 
-    def pasar_al_cuadro(self, product_list: list["Producto"]):
+    def pasar_al_cuadro(self, product_list: list[Producto]):
         self.table.show_products(product_list)
 
     def entry_action(self, *args):

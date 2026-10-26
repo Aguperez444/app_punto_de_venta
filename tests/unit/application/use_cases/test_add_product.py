@@ -1,6 +1,7 @@
 import pytest
 
 from app.application.use_cases.add_product import AddProduct
+from app.domain.custom_errors import PriceInvalidError
 
 
 @pytest.mark.unit
@@ -21,7 +22,7 @@ def test_add_product_saves_and_assigns_id(fake_uow_factory):
 @pytest.mark.unit
 def test_add_product_invalid_price_raises(fake_uow_factory):
     uc = AddProduct(fake_uow_factory)
-    with pytest.raises(Exception):
+    with pytest.raises(PriceInvalidError):
         uc.execute(
             nombre="X",
             codigo="X",

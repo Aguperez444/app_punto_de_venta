@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 class ShowProductController:
-    def __init__(self, view: "ShowProductsView", uow_factory_param=None):
+    def __init__(self, view: ShowProductsView, uow_factory_param=None):
         self.view = view
         self.venta_controller = None
         container = getattr(view, "container", None)

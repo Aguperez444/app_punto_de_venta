@@ -21,7 +21,7 @@ class SaleItemDTO:
     subtotal_str: str
 
     @classmethod
-    def from_domain(cls, detalle: DetalleVenta) -> "SaleItemDTO":
+    def from_domain(cls, detalle: DetalleVenta) -> SaleItemDTO:
         nombre = detalle.producto.nombre if detalle.producto else f"Producto #{detalle.producto_id}"
         codigo = detalle.producto.codigo if detalle.producto else "-"
         subtotal = detalle.calcular_subtotal()
@@ -50,7 +50,7 @@ class SaleSummaryDTO:
     total_str: str
 
     @classmethod
-    def from_domain(cls, venta: Venta) -> "SaleSummaryDTO":
+    def from_domain(cls, venta: Venta) -> SaleSummaryDTO:
         items_count = len(venta.detalles)
         cantidad_total = sum(d.cantidad for d in venta.detalles)
         if items_count == 0:
@@ -89,7 +89,7 @@ class SaleDetailDTO:
     items: list[SaleItemDTO]
 
     @classmethod
-    def from_domain(cls, venta: Venta) -> "SaleDetailDTO":
+    def from_domain(cls, venta: Venta) -> SaleDetailDTO:
         return cls(
             venta_id=venta.id_venta,
             fecha=venta.fecha,

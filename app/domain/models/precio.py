@@ -21,7 +21,7 @@ class Precio:
         object.__setattr__(self, "value", dec_value)
 
     @classmethod
-    def from_string(cls, precio_param: str) -> "Precio":
+    def from_string(cls, precio_param: str) -> Precio:
         """Crea un objeto Precio a partir de un string como '$1.234,50' o '120,50'."""
         if not isinstance(precio_param, str):
             raise PriceInvalidError(f"Precio inválido: {precio_param}")
@@ -48,38 +48,38 @@ class Precio:
             raise PriceInvalidError(f"Precio inválido: {precio_param}") from e
         return cls(value)
 
-    def aplicar_porcentaje(self, percent: Decimal) -> "Precio":
+    def aplicar_porcentaje(self, percent: Decimal) -> Precio:
         multiplier = Decimal("1") + (Decimal(percent) / Decimal("100"))
         if multiplier <= Decimal("0"):
             raise PriceInvalidError("El porcentaje resulta en un precio menor o igual a cero.")
         new_value = (self.value * multiplier).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         return Precio(new_value)
 
-    def __add__(self, other: object) -> "Precio":
+    def __add__(self, other: object) -> Precio:
         if isinstance(other, Precio):
             return Precio(self.value + other.value)
         if isinstance(other, (Decimal, int)) and not isinstance(other, bool):
             return Precio(self.value + Decimal(other))
         return NotImplemented
 
-    def __radd__(self, other: object) -> "Precio":
+    def __radd__(self, other: object) -> Precio:
         if other == 0:
             return self
         return self.__add__(other)
 
-    def __sub__(self, other: object) -> "Precio":
+    def __sub__(self, other: object) -> Precio:
         if isinstance(other, Precio):
             return Precio(self.value - other.value)
         if isinstance(other, (Decimal, int)) and not isinstance(other, bool):
             return Precio(self.value - Decimal(other))
         return NotImplemented
 
-    def __mul__(self, other: object) -> "Precio":
+    def __mul__(self, other: object) -> Precio:
         if isinstance(other, (Decimal, int)) and not isinstance(other, bool):
             return Precio(self.value * Decimal(other))
         return NotImplemented
 
-    def __rmul__(self, other: object) -> "Precio":
+    def __rmul__(self, other: object) -> Precio:
         return self.__mul__(other)
 
     def __lt__(self, other: object) -> bool:

@@ -30,5 +30,5 @@ class DetalleVentaORM(Base):
     cantidad: Mapped[int] = mapped_column(Integer, nullable=False)
     precio_unitario_actual: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
 
-    venta: Mapped["VentaORM"] = relationship(back_populates="detalles", lazy="select")
-    producto: Mapped["ProductoORM"] = relationship(lazy="joined")
+    venta: Mapped[VentaORM] = relationship(back_populates="detalles", lazy="select")
+    producto: Mapped[ProductoORM] = relationship(lazy="joined")

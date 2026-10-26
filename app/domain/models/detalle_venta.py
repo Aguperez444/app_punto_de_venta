@@ -18,8 +18,8 @@ class DetalleVenta:
         venta_id: int | None,
         cantidad: int,
         precio_unitario_actual: Precio,
-        product: "Producto | None" = None,
-        venta: "Venta | None" = None,
+        product: Producto | None = None,
+        venta: Venta | None = None,
     ):
         self._id = id_detalle
         self._venta_id = venta_id
@@ -41,7 +41,7 @@ class DetalleVenta:
         cantidad: int,
         precio_unitario: Precio,
         venta_id: int | None = None,
-    ) -> "DetalleVenta":
+    ) -> DetalleVenta:
         if cantidad <= 0:
             raise ValueError("Cantidad ≤ 0 No es válida")
         if precio_unitario.value < 0:

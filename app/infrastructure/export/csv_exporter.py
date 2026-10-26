@@ -15,7 +15,7 @@ class CsvExporter:
     def export_sales(ventas: list[Venta], output_path: Path | str) -> Path:
         target = Path(output_path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        with open(target, "wt", encoding="utf-8-sig", newline="") as fh:
+        with open(target, "w", encoding="utf-8-sig", newline="") as fh:
             writer = csv.writer(fh, delimiter=";")
             writer.writerow(
                 [
@@ -67,7 +67,7 @@ class CsvExporter:
     def export_products(products: list[Producto], output_path: Path | str) -> Path:
         target = Path(output_path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        with open(target, "wt", encoding="utf-8-sig", newline="") as fh:
+        with open(target, "w", encoding="utf-8-sig", newline="") as fh:
             writer = csv.writer(fh, delimiter=";")
             writer.writerow(
                 ["ID", "Nombre", "Código", "Precio", "Detalle", "Código de barras", "Stock"]

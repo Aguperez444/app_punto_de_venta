@@ -74,7 +74,7 @@ class ConfigFilesPersistence:
             if not docs:
                 config_path = os.path.join(home, ".config", "user-dirs.dirs")
                 try:
-                    with open(config_path, "rt", encoding="utf-8") as f:
+                    with open(config_path, encoding="utf-8") as f:
                         for line in f:
                             if line.startswith("XDG_DOCUMENTS_DIR"):
                                 value = line.split("=", 1)[1].strip().strip('"')
@@ -95,7 +95,7 @@ class ConfigFilesPersistence:
     @staticmethod
     def encontrar_ruta_icono() -> str:
         if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-            base_path = Path(getattr(sys, "_MEIPASS"))
+            base_path = Path(sys._MEIPASS)
         else:
             # app/infrastructure/config/config_files_persistance.py -> app/infrastructure/resources/static
             base_path = Path(__file__).resolve().parents[1] / "resources" / "static"

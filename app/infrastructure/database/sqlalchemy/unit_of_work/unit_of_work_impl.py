@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Callable
+from collections.abc import Callable
 
 from sqlalchemy.orm import Session
 
@@ -31,7 +31,7 @@ class SqlAlchemyUnitOfWork(IUnitOfWork):
         self.sale_repo: SaleRepositoryImpl | None = None  # type: ignore[assignment]
         self._committed = False
 
-    def __enter__(self) -> "SqlAlchemyUnitOfWork":
+    def __enter__(self) -> SqlAlchemyUnitOfWork:
         self.session = self._sf()
         self.product_repo = ProductoRepositoryImpl(self.session)
         self.sale_repo = SaleRepositoryImpl(self.session)

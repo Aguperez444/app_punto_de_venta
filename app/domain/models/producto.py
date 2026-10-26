@@ -47,7 +47,7 @@ class Producto:
         codigo_de_barras: str | None,
         stock: Stock,
         activo: bool = True,
-    ) -> "Producto":
+    ) -> Producto:
         """Rehidrata un Producto existente desde la BDD sin rechazar datos legacy incompletos."""
         return cls(
             id_producto=id_producto,
@@ -87,7 +87,7 @@ class Producto:
         codigo_de_barras: str | None,
         stock_param: str,
         activo: bool = True,
-    ) -> "Producto":
+    ) -> Producto:
         precio = Precio.from_string(precio_param)
         stock = Stock.from_string(stock_param)
 

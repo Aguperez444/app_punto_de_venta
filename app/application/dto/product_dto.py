@@ -19,7 +19,7 @@ class ProductDTO:
     activo: bool
 
     @classmethod
-    def from_domain(cls, producto: Producto) -> "ProductDTO":
+    def from_domain(cls, producto: Producto) -> ProductDTO:
         return cls(
             id_producto=producto.id_producto,
             nombre=producto.nombre,

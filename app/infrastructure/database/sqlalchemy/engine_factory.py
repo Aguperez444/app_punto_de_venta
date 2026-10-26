@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-from typing import Optional
 
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
@@ -29,7 +28,7 @@ def _normalize_db_url(raw_url: str) -> str:
     return cleaned
 
 
-def create_db_engine(db_url: Optional[str] = None, **overrides) -> Engine:
+def create_db_engine(db_url: str | None = None, **overrides) -> Engine:
     """
     Crea y retorna un Engine de SQLAlchemy adaptado al dialecto (PostgreSQL o SQLite).
     - db_url: si no se pasa, la toma de DATABASE_URL o ConfigFilesPersistence.

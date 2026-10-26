@@ -16,7 +16,7 @@ class Stock:
             raise StockInvalidError(f"El valor del stock debe ser un entero: {self.value!r}")
 
     @classmethod
-    def from_string(cls, stock_param: str) -> "Stock":
+    def from_string(cls, stock_param: str) -> Stock:
         """Crea un objeto Stock a partir de un string como '15' o '-2'."""
         if not isinstance(stock_param, str):
             raise StockInvalidError(f"El valor del stock no es válido: {stock_param}")
@@ -27,17 +27,17 @@ class Stock:
             raise StockInvalidError(f"El valor del stock no es válido: {stock_param}") from e
         return cls(value)
 
-    def __add__(self, other: object) -> "Stock":
+    def __add__(self, other: object) -> Stock:
         if isinstance(other, Stock):
             return Stock(self.value + other.value)
         if isinstance(other, int) and not isinstance(other, bool):
             return Stock(self.value + other)
         return NotImplemented
 
-    def __radd__(self, other: object) -> "Stock":
+    def __radd__(self, other: object) -> Stock:
         return self.__add__(other)
 
-    def __sub__(self, other: object) -> "Stock":
+    def __sub__(self, other: object) -> Stock:
         if isinstance(other, Stock):
             return Stock(self.value - other.value)
         if isinstance(other, int) and not isinstance(other, bool):

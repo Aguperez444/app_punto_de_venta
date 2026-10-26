@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 class SalesRegisterWindow(BaseProjectPopupWindow, IHasTable):
     @property
-    def table(self) -> "SearchTable":
+    def table(self) -> SearchTable:
         return self._table
 
     def table_action(self, event):
@@ -31,7 +31,7 @@ class SalesRegisterWindow(BaseProjectPopupWindow, IHasTable):
     def alphabetical_search_action(self):
         pass
 
-    def __init__(self, parent, controller: "RegisterSaleController", default_to_cart: bool = False):
+    def __init__(self, parent, controller: RegisterSaleController, default_to_cart: bool = False):
         super().__init__(parent, width=1020, height=520)
         self.controller = controller
         self.default_to_cart = default_to_cart
