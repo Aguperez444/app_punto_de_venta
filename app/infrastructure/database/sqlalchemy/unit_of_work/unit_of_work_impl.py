@@ -49,8 +49,8 @@ class SqlAlchemyUnitOfWork(IUnitOfWork):
             if self.session is not None:
                 self.session.close()
             self.session = None
-            self.product_repo = None  # type: ignore[assignment]
-            self.sale_repo = None  # type: ignore[assignment]
+            self.product_repo = None
+            self.sale_repo = None
             self._committed = False
 
     def commit(self) -> None:
