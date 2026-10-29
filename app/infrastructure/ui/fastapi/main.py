@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from app.domain.custom_errors import DomainValidationError, NotFoundProductError
 from app.infrastructure.di.container import AppContainer
+from app.infrastructure.ui.fastapi.routers import health, products
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +77,9 @@ def create_app(container: AppContainer | None = None, *, run_migrations: bool = 
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content={"detail": str(exc)},
         )
+
+    app.include_router(health.router)
+    app.include_router(products.router)
 
     return app
 
