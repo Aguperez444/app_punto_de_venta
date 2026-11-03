@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+import sys
 
 from app.infrastructure.database.sqlalchemy.engine_factory import _normalize_db_url
 
@@ -9,6 +10,11 @@ logger = logging.getLogger(__name__)
 
 
 def _find_project_root() -> Path:
+    meipass_raw = getattr(sys, "_MEIPASS", None)
+    if getattr(sys, "frozen", False) and meipass_raw:
+        meipass = Path(str(meipass_raw))
+        if (meipass / "alembic.ini").exists():
+            return meipass
     for parent in Path(__file__).resolve().parents:
         if (parent / "alembic.ini").exists():
             return parent
