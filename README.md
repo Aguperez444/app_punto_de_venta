@@ -1,16 +1,17 @@
-# Catálogo de Productos – Gestión de inventario y ventas (Hexagonal + Tkinter + SQLAlchemy 2.0)
+# Catálogo de Productos – Gestión de inventario y ventas (Hexagonal + Tkinter + FastAPI + SQLAlchemy 2.0)
 
-Aplicación de escritorio para farmacia/mostrador para administrar productos, stock, precios y ventas. Construida en Python con **Arquitectura Hexagonal (Ports & Adapters)** estricta, UI SPA en Tkinter/ttkbootstrap, persistencia en SQLAlchemy 2.0 (PostgreSQL y SQLite) y migraciones con Alembic.
+Aplicación integral de gestión de catálogo, stock, precios y ventas para farmacia/mostrador. Construida en Python con **Arquitectura Hexagonal (Ports & Adapters)** estricta, ofreciendo dos adaptadores de entrada sobre los mismos casos de uso: **aplicación de escritorio (Tkinter/ttkbootstrap)** y **API REST (FastAPI + OpenAPI)**.
 
 ---
 
 ## Tecnologías y librerías
 
 - Lenguaje: **Python 3.13**
-- UI: **Tkinter** + **ttkbootstrap** + **tkrouter** (SPA con navegación por teclado y temas claro/oscuro)
-- ORM/DB: **SQLAlchemy 2.0** + **PostgreSQL (`psycopg`)** / **SQLite** + **Alembic**
+- UI Escritorio: **Tkinter** + **ttkbootstrap** + **tkrouter** (SPA con navegación completa por teclado y temas claro/oscuro)
+- API REST: **FastAPI** + **Uvicorn** + **Pydantic v2** (OpenAPI/Swagger automático + autenticación por `X-API-Key`)
+- ORM/DB: **SQLAlchemy 2.0** + **PostgreSQL (`psycopg`)** / **SQLite** + **Alembic** (migraciones automáticas al iniciar)
 - Patrones: **Arquitectura Hexagonal**, Unit of Work con commit explícito, Repositorios, Composition Root (`AppContainer`), DTOs, Value Objects inmutables
-- Testing: **pytest**, pytest-cov, pytest-mock, freezegun, faker
+- Calidad y CI/CD: **pytest**, pytest-cov, **Ruff**, **Mypy**, **GitHub Actions**, **Docker / Docker Compose**, **PyInstaller**
 
 ---
 
@@ -18,19 +19,23 @@ Aplicación de escritorio para farmacia/mostrador para administrar productos, st
 
 - **Gestión de productos**
   - Alta, edición y baja lógica (archivo y reactivación preservando integridad referencial de ventas históricas)
-  - Búsqueda con debounce (250 ms), orden alfabético, búsqueda por código de barras y contador de resultados
+  - Búsqueda con debounce (250 ms), orden alfabético, búsqueda por código de barras y paginación
   - Edición individual y masiva de precios con porcentajes predefinidos o **porcentaje personalizado** con vista previa
   - Ajuste de stock en 3 modos (**Sumar**, **Restar**, **Fijar exacto**) y listado de productos sin stock / con stock negativo
   - **Regla de negocio de stock negativo:** se permite vender productos incluso sin stock cargado (quedando negativo con aviso informativo en pantalla) para no frenar la atención en mostrador
 - **Gestión de ventas y carrito inteligente**
-  - **Venta rápida (1 producto):** al abrir un producto con el carrito vacío, presionar `Enter` registra la venta directa sin pasos extra
-  - **Carrito multi-producto:** al agregar un producto al carrito, la acción por defecto con `Enter` cambia automáticamente a *"Añadir al carrito"* hasta finalizar o vaciar el carrito (`F2` abre el checkout)
-  - Registro atómico de ventas con múltiples ítems y precisión decimal (`ROUND_HALF_UP`)
-  - Consultas de ventas por día, mes y rango, **popup de detalle completo** por venta y **exportación a CSV** (ventas y lista de faltantes)
+  - **Venta rápida (1 producto):** con el carrito vacío, presionar `Enter` registra la venta directa sin pasos extra
+  - **Carrito multi-producto:** al añadir un producto al carrito, `Enter` cambia automáticamente a *"Añadir al carrito"* hasta finalizar o vaciar (`F2` abre el checkout)
+  - Registro atómico multi-ítem con precisión decimal (`ROUND_HALF_UP`), detalle completo por venta, navegación día/mes con flechas `←`/`→` y **exportación a CSV** compatible con Excel
+- **API REST (`/api/v1`)**
+  - `GET /api/v1/health` — Estado del servicio y conectividad de base de datos
+  - `GET/POST /api/v1/products`, `GET/PUT/DELETE /api/v1/products/{id}`, `POST /api/v1/products/{id}/restore`, `GET /api/v1/products/barcode/{barcode}`
+  - `PATCH /api/v1/products/{id}/stock` (`add` / `subtract` / `set`) y `POST /api/v1/products/prices/bulk`
+  - `GET/POST /api/v1/sales` (consultas por `day`, `year`/`month` o rango; registro multi-ítem) y `GET /api/v1/sales/{id}`
+  - Documentación interactiva en `/docs` (Swagger UI) y `/redoc`
 - **Seguridad, configuración y observabilidad**
-  - Contraseña administrativa protegida con `hashlib.scrypt` + salt aleatorio (sin contraseñas hardcodeadas)
-  - Configuración en `config.json` (con migración automática desde `config.txt`), soporte para `DATABASE_URL` por variable de entorno y asistente de conexión PostgreSQL/SQLite con prueba de conectividad y migraciones Alembic
-  - Logging estructurado rotativo en archivo (`catalogo/logs/app.log`) y captura global de excepciones
+  - Contraseña administrativa protegida con `hashlib.scrypt` + salt aleatorio; protección opcional de API con header `X-API-Key` (`API_KEY`)
+  - Configuración en `config.json` (con migración automática desde `config.txt`), soporte para `DATABASE_URL` por variable de entorno y logging rotativo en `catalogo/logs/app.log`
 
 ---
 
@@ -39,50 +44,69 @@ Aplicación de escritorio para farmacia/mostrador para administrar productos, st
 - **Domain (`app/domain/`)**: 100% puro, sin dependencias externas. Entidades (`Producto`, `Venta`, `DetalleVenta`), Value Objects inmutables (`Precio`, `Stock`) y jerarquía `DomainValidationError`.
 - **Application (`app/application/`)**: Casos de uso (`AddProduct`, `EditProductInfo`, `DeleteProduct`, `RestoreProduct`, `EditStock`, `UpdatePrice`, `RegisterSale`, `QueryProducts`, `QuerySales`), servicio `SaleCart`, DTOs (`ProductDTO`, `SaleSummaryDTO`, `SaleDetailDTO`) y puertos (`IProductoRepository`, `ISaleRepository`, `IUnitOfWork`, `IClock`).
 - **Infrastructure (`app/infrastructure/`)**:
-  - `database/sqlalchemy/`: modelos ORM (`Numeric(12, 2)`, índices, `activo`), mappers, repositorios SQLAlchemy 2.0, `SqlAlchemyUnitOfWork` y `engine_factory` multidialecto.
-  - `config/`: `ConfigFilesPersistence` (`config.json`), `AuthService` (`scrypt`) y `logging_config`.
+  - `database/sqlalchemy/`: modelos ORM (`Numeric(12, 2)`, índices, `activo`), mappers, repositorios SQLAlchemy 2.0, `SqlAlchemyUnitOfWork`, `engine_factory` multidialecto y `migrations_runner`.
+  - `config/`: `ConfigFilesPersistence`, `AuthService` (`scrypt`) y `logging_config`.
   - `di/`: `AppContainer` (Composition Root con inicialización perezosa).
-  - `export/`: `CsvExporter` compatible con Excel (`utf-8-sig`).
-  - `ui/tkinter/`: vistas SPA, popups, widgets reutilizables y controladores con inyección de dependencias.
-- **Runners (`app/runners/Programa_catalogo.py`)**: punto de entrada que inicializa logging, `AppContainer`, primer arranque y `MainMenuWindow`.
+  - `export/`: `CsvExporter` (`utf-8-sig`).
+  - `ui/tkinter/`: aplicación de escritorio SPA.
+  - `ui/fastapi/`: adaptador REST con FastAPI y Pydantic v2.
+- **Runners (`app/runners/`)**: `Programa_catalogo.py` (escritorio) y `run_api.py` (servidor REST).
 
 ---
 
 ## Instalación y ejecución
 
+### 1. Entorno local
+
 ```bash
 pip install -r requirements.txt
+# Para desarrollo (tests, Ruff, Mypy):
+pip install -r requirements-dev.txt
 ```
 
-Ejecutar desde la raíz del proyecto:
-
+**Aplicación de escritorio:**
 ```bash
 python -m app.runners.Programa_catalogo
 ```
 
-También podés definir la base de datos por variable de entorno:
-
+**API REST (FastAPI):**
 ```bash
-DATABASE_URL="postgresql+psycopg://usuario:clave@127.0.0.1:5432/farmacia" python -m app.runners.Programa_catalogo
+DATABASE_URL="sqlite:///demo_farmacia.db" python -m app.runners.run_api
+# Documentación Swagger en http://localhost:8000/docs
 ```
 
-### Migraciones (Alembic)
+**Cargar datos de demostración (idempotente):**
+```bash
+python scripts/seed_db.py --db-url "sqlite:///demo_farmacia.db"
+```
+
+### 2. Docker Compose (PostgreSQL 16 + FastAPI)
 
 ```bash
-DATABASE_URL="sqlite:///productos.db" alembic upgrade head
+cp .env.example .env
+docker compose up --build
+```
+
+### 3. Empaquetado de escritorio (PyInstaller)
+
+```bash
+pip install pyinstaller
+python scripts/build_desktop.py
+# Genera el binario listo para distribuir en dist/APP_FARMACIA/
 ```
 
 ---
 
-## Testing
+## Calidad, Migraciones y Testing
 
 ```bash
-# Suite completa con cobertura
+# Linting y chequeo de tipos
+ruff check app tests scripts
+mypy app/domain app/application app/infrastructure/ui/fastapi
+
+# Migraciones Alembic
+DATABASE_URL="sqlite:///productos.db" alembic upgrade head
+
+# Suite completa de tests con cobertura
 pytest
-
-# Solo unitarios
-pytest -m unit tests/unit
-
-# Solo integración
-pytest -m integration tests/integration
 ```

@@ -1,12 +1,12 @@
-Completado:
+Completado (Fases 1 a 4):
 - [x] Añadir registro de errores a un log rotativo (logging_config.py)
 - [x] Añadir funcionalidad para ver el detalle completo de una venta en el listado (SaleDetailPopup)
 - [x] Añadir funcionalidad para elegir un porcentaje personalizado en actualizar precios
 - [x] Añadir funcionalidad para eliminar (archivar) y reactivar productos (soft-delete)
 - [x] Carrito multi-producto con acción Enter inteligente (venta rápida vs carrito)
 - [x] Exportación a CSV de ventas y faltantes de stock
-- [x] Asistente de conexión PostgreSQL/SQLite con prueba de conexión y migraciones Alembic
-
-Próximas mejoras (Fase 4 opcional):
-- [ ] Exponer API REST con FastAPI reutilizando los casos de uso en app/infrastructure/ui/fastapi/
-- [ ] Empaquetado ejecutable de escritorio con PyInstaller y pipeline CI/CD
+- [x] Asistente de conexión PostgreSQL/SQLite con prueba de conexión y migraciones Alembic automáticas
+- [x] Configuración de calidad estática (pyproject.toml, Ruff, Mypy, pre-commit) y CI en GitHub Actions
+- [x] Adaptador API REST con FastAPI + OpenAPI + autenticación X-API-Key + tests de integración
+- [x] Entorno reproducible con Docker Compose (PostgreSQL 16 + FastAPI), .env.example y scripts/seed_db.py
+- [x] Empaquetado ejecutable de escritorio con PyInstaller (APP_FARMACIA.spec + scripts/build_desktop.py)
