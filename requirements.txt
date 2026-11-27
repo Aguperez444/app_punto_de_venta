@@ -3,7 +3,7 @@ sqlalchemy>=2.0.44
 ttkbootstrap>=1.14.7
 screeninfo>=0.8.1
 tkrouter==0.2.0
-psycopg>=3.2.10
+psycopg[binary]>=3.2.10
 alembic>=1.17.0
 fastapi>=0.115.0
 uvicorn>=0.32.0

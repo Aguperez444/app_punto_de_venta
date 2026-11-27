@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -10,11 +11,71 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 _DEFAULT_THEME = "journal"
-_PROGRAM_VERSION = "2.0.0"
+_PROGRAM_VERSION = "2.1.0"
+
+
+def load_dotenv_if_present(search_dirs: list[Path] | None = None) -> Path | None:
+    """
+    Carga variables de entorno desde un archivo `.env` local (si existe) sin sobreescribir
+    variables ya presentes en el entorno del sistema. No requiere dependencias externas.
+    """
+    candidates: list[Path] = []
+    if search_dirs:
+        candidates.extend(d / ".env" for d in search_dirs)
+    else:
+        if getattr(sys, "frozen", False):
+            candidates.append(Path(sys.executable).resolve().parent / ".env")
+        candidates.append(Path.cwd() / ".env")
+        candidates.append(Path(__file__).resolve().parents[3] / ".env")
+
+    for env_path in candidates:
+        if not env_path.is_file():
+            continue
+        try:
+            for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key = key.strip()
+                value = value.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = value
+            logger.info("Variables de entorno cargadas desde %s", env_path)
+            return env_path
+        except OSError as exc:
+            logger.warning("No se pudo leer %s: %s", env_path, exc)
+    return None
+
+
+def load_client_defaults(search_dirs: list[Path] | None = None) -> dict[str, str]:
+    """
+    Lee `client_defaults.json` (generado opcionalmente por el instalador Windows en la carpeta del .exe)
+    para precargar la IP/puerto de la PC Principal en el primer arranque del cliente.
+    """
+    candidates: list[Path] = []
+    if search_dirs:
+        candidates.extend(d / "client_defaults.json" for d in search_dirs)
+    else:
+        if getattr(sys, "frozen", False):
+            candidates.append(Path(sys.executable).resolve().parent / "client_defaults.json")
+        candidates.append(Path.cwd() / "client_defaults.json")
+        candidates.append(Path(__file__).resolve().parents[3] / "client_defaults.json")
+
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                return {str(k): str(v) for k, v in raw.items() if v is not None}
+        except (OSError, json.JSONDecodeError) as exc:
+            logger.warning("No se pudo leer client_defaults.json en %s: %s", path, exc)
+    return {}
 
 
 class ConfigFilesPersistence:
-    """Gestiona la configuración local en config.json con migración automática desde config.txt."""
+    """Gestiona la configuración local en config.json con migración automática desde config.txt y rutas legacy."""
 
     def __init__(self, base_dir: Path | str | None = None) -> None:
         self._program_version = _PROGRAM_VERSION
@@ -51,14 +112,50 @@ class ConfigFilesPersistence:
     # endregion
 
     @staticmethod
+    def _migrate_windows_legacy_dir(target_dir: Path, home: str) -> None:
+        """Migra config.json/config.txt/auth.json desde Documents\\catalogo hacia %LOCALAPPDATA%\\APP_FARMACIA."""
+        if (target_dir / "config.json").exists() or (target_dir / "config.txt").exists():
+            return
+        legacy_dir = Path(home) / "Documents" / "catalogo"
+        if not legacy_dir.is_dir():
+            return
+        for filename in ("config.json", "config.txt", "auth.json"):
+            src = legacy_dir / filename
+            dst = target_dir / filename
+            if src.is_file() and not dst.exists():
+                try:
+                    shutil.copy2(src, dst)
+                    logger.info("Archivo %s migrado desde %s hacia %s", filename, legacy_dir, target_dir)
+                except OSError as exc:
+                    logger.warning("No se pudo migrar %s: %s", src, exc)
+
+    @staticmethod
     def get_ruta_documents() -> str:
         """
-        Obtiene la ruta a la carpeta de Documentos del usuario respetando la localización (XDG en Linux)
-        y crea la subcarpeta 'catalogo' si no existe.
+        Resuelve el directorio de configuración local del usuario:
+        - Windows: `%LOCALAPPDATA%\\APP_FARMACIA` (inmune a OneDrive y multi-PC, con migración desde Documents\\catalogo).
+        - Linux: `<XDG_DOCUMENTS_DIR>/catalogo`.
+        - macOS/otros: `~/Documents/catalogo`.
         """
-        home = os.path.expanduser("~")
-        docs = None
+        override = os.getenv("APP_FARMACIA_CONFIG_DIR", "").strip()
+        if override:
+            target = Path(override)
+            target.mkdir(parents=True, exist_ok=True)
+            return str(target)
 
+        home = os.path.expanduser("~")
+
+        if sys.platform == "win32":
+            local_appdata = os.getenv("LOCALAPPDATA") or os.getenv("APPDATA")
+            if local_appdata:
+                target = Path(local_appdata) / "APP_FARMACIA"
+            else:
+                target = Path(home) / "AppData" / "Local" / "APP_FARMACIA"
+            target.mkdir(parents=True, exist_ok=True)
+            ConfigFilesPersistence._migrate_windows_legacy_dir(target, home)
+            return str(target)
+
+        docs = None
         if sys.platform.startswith("linux"):
             try:
                 out = subprocess.check_output(
@@ -94,10 +191,10 @@ class ConfigFilesPersistence:
 
     @staticmethod
     def encontrar_ruta_icono() -> str:
-        if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-            base_path = Path(sys._MEIPASS)
+        meipass_raw = getattr(sys, "_MEIPASS", None)
+        if getattr(sys, "frozen", False) and meipass_raw:
+            base_path = Path(str(meipass_raw))
         else:
-            # app/infrastructure/config/config_files_persistance.py -> app/infrastructure/resources/static
             base_path = Path(__file__).resolve().parents[1] / "resources" / "static"
 
         return str(base_path / "program_icon.png")
@@ -109,6 +206,7 @@ class ConfigFilesPersistence:
         return {
             "theme": _DEFAULT_THEME,
             "database_url": "",
+            "auto_migrate": True,
         }
 
     def _migrate_legacy_if_needed(self) -> dict | None:
@@ -119,7 +217,7 @@ class ConfigFilesPersistence:
             lines = [line.strip() for line in legacy_path.read_text(encoding="utf-8").splitlines()]
             theme = lines[0] if len(lines) > 0 and lines[0] else _DEFAULT_THEME
             db_url = lines[1] if len(lines) > 1 and lines[1] != theme else ""
-            data = {"theme": theme, "database_url": db_url}
+            data = {"theme": theme, "database_url": db_url, "auto_migrate": True}
             self._write_config(data)
             logger.info("Configuración migrada automáticamente de config.txt a config.json")
             return data
@@ -167,6 +265,13 @@ class ConfigFilesPersistence:
         data = self._read_config()
         data["database_url"] = ruta_new.strip()
         self._write_config(data)
+
+    def should_auto_migrate(self) -> bool:
+        env_flag = os.getenv("AUTO_MIGRATE")
+        if env_flag is not None:
+            return env_flag.strip().lower() in ("1", "true", "yes")
+        data = self._read_config()
+        return bool(data.get("auto_migrate", True))
 
     def is_first_time_running(self) -> bool:
         if os.getenv("DATABASE_URL", "").strip():

@@ -17,10 +17,12 @@ def _no_drop_extras(object, name, type_, reflected, compare_to):
     return True
 
 
+from sqlalchemy import text
+
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 from app.infrastructure.database.sqlalchemy.base import Base
 import app.infrastructure.database.sqlalchemy.models  # noqa: F401
@@ -61,21 +63,34 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+_PG_MIGRATION_LOCK_KEY = 444202601
+
+
 def run_migrations_online() -> None:
     engine = create_db_engine(db_url=_resolve_db_url())
 
     try:
         with engine.connect() as connection:
-            context.configure(
-                connection=connection,
-                target_metadata=target_metadata,
-                compare_type=True,
-                compare_server_default=True,
-                include_object=_no_drop_extras,
-            )
+            is_pg = connection.dialect.name == "postgresql"
+            if is_pg:
+                # Evita colisiones si varias PCs de la LAN inician simultáneamente
+                connection.execute(text("SELECT pg_advisory_lock(:k)"), {"k": _PG_MIGRATION_LOCK_KEY})
+            try:
+                context.configure(
+                    connection=connection,
+                    target_metadata=target_metadata,
+                    compare_type=True,
+                    compare_server_default=True,
+                    include_object=_no_drop_extras,
+                )
 
-            with context.begin_transaction():
-                context.run_migrations()
+                with context.begin_transaction():
+                    context.run_migrations()
+            finally:
+                if is_pg:
+                    connection.execute(
+                        text("SELECT pg_advisory_unlock(:k)"), {"k": _PG_MIGRATION_LOCK_KEY}
+                    )
     finally:
         engine.dispose()
 

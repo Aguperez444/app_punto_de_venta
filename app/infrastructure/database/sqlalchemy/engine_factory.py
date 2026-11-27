@@ -7,20 +7,25 @@ from sqlalchemy.engine import Engine
 
 from app.infrastructure.config.config_files_persistance import ConfigFilesPersistence
 
-_POSTGRES_DEFAULT_KWARGS = dict(
-    pool_size=10,
-    max_overflow=20,
-    pool_pre_ping=True,
-    pool_recycle=1800,
-    isolation_level="READ COMMITTED",
-)
+
+def _postgres_default_kwargs() -> dict:
+    pool_size = int(os.getenv("DB_POOL_SIZE", "3"))
+    max_overflow = int(os.getenv("DB_MAX_OVERFLOW", "5"))
+    connect_timeout = int(os.getenv("DB_CONNECT_TIMEOUT", "5"))
+    return dict(
+        pool_size=pool_size,
+        max_overflow=max_overflow,
+        pool_pre_ping=True,
+        pool_recycle=1800,
+        isolation_level="READ COMMITTED",
+        connect_args={"connect_timeout": connect_timeout},
+    )
 
 
 def _normalize_db_url(raw_url: str) -> str:
     cleaned = raw_url.strip()
     if not cleaned:
         raise ValueError("La URL de la base de datos no está configurada.")
-    # Si el usuario eligió una ruta de archivo .db/.sqlite sin prefijo de esquema
     if "://" not in cleaned and (
         cleaned.endswith(".db") or cleaned.endswith(".sqlite") or cleaned.endswith(".sqlite3")
     ):
@@ -31,8 +36,8 @@ def _normalize_db_url(raw_url: str) -> str:
 def create_db_engine(db_url: str | None = None, **overrides) -> Engine:
     """
     Crea y retorna un Engine de SQLAlchemy adaptado al dialecto (PostgreSQL o SQLite).
-    - db_url: si no se pasa, la toma de DATABASE_URL o ConfigFilesPersistence.
-    - overrides: permite ajustar parámetros (p. ej. echo=True).
+    - En PostgreSQL aplica pool dimensionado para entornos multi-PC (3+5 conexiones por cliente)
+      y `connect_timeout=5` segundos para evitar congelamientos de UI si la PC servidor no responde.
     """
     if db_url is None:
         config = ConfigFilesPersistence()
@@ -45,7 +50,11 @@ def create_db_engine(db_url: str | None = None, **overrides) -> Engine:
     if is_sqlite:
         kwargs = {"echo": echo_default, **overrides}
     else:
-        kwargs = {**_POSTGRES_DEFAULT_KWARGS, "echo": echo_default, **overrides}
+        defaults = _postgres_default_kwargs()
+        if "connect_args" in overrides and isinstance(overrides["connect_args"], dict):
+            merged_ca = {**defaults["connect_args"], **overrides["connect_args"]}
+            overrides = {**overrides, "connect_args": merged_ca}
+        kwargs = {**defaults, "echo": echo_default, **overrides}
 
     engine = create_engine(normalized_url, **kwargs)
 
