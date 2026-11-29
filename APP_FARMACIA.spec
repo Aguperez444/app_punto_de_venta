@@ -1,7 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""Especificación PyInstaller para generar el ejecutable de escritorio APP_FARMACIA."""
+"""Especificación PyInstaller para generar el cliente de escritorio APP_FARMACIA.exe (Windows/Linux)."""
 
 from pathlib import Path
+from PyInstaller.utils.hooks import collect_all
 
 project_root = Path(SPECPATH).resolve()
 
@@ -10,22 +11,30 @@ datas = [
     (str(project_root / "alembic.ini"), "."),
     (str(project_root / "migrations"), "migrations"),
 ]
-
+binaries = []
 hiddenimports = [
     "psycopg",
     "psycopg.pq",
     "sqlalchemy.dialects.postgresql.psycopg",
     "sqlalchemy.dialects.sqlite",
     "alembic",
-    "ttkbootstrap",
-    "tkrouter",
+    "screeninfo",
     "PIL._tkinter_finder",
 ]
+
+for pkg in ("ttkbootstrap", "tkrouter", "psycopg_binary"):
+    try:
+        pkg_datas, pkg_binaries, pkg_hidden = collect_all(pkg)
+        datas += pkg_datas
+        binaries += pkg_binaries
+        hiddenimports += pkg_hidden
+    except Exception:
+        pass
 
 a = Analysis(
     [str(project_root / "app" / "runners" / "Programa_catalogo.py")],
     pathex=[str(project_root)],
-    binaries=[],
+    binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
     hookspath=[],
