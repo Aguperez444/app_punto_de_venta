@@ -1,0 +1,62 @@
+name: Build Windows Binaries & Installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install runtime & PyInstaller dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install "pyinstaller>=6.10.0"
+
+      - name: Build Tkinter Client and FastAPI Server (.exe)
+        run: python scripts/build_desktop.py --target all
+
+      - name: Package portable ZIP bundles
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist/release -Force | Out-Null
+          Compress-Archive -Path dist/APP_FARMACIA/* -DestinationPath dist/release/APP_FARMACIA-client-win64.zip -Force
+          Compress-Archive -Path dist/APP_FARMACIA_API/* -DestinationPath dist/release/APP_FARMACIA-api-win64.zip -Force
+
+      - name: Compile Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "installer\app_farmacia.iss"
+          Copy-Item -Path "dist\installer\Setup_APP_FARMACIA_*.exe" -Destination "dist\release\" -Force
+
+      - name: Upload Windows Release Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: APP_FARMACIA-windows-bundles
+          path: dist/release/*
+
+      - name: Attach binaries to GitHub Release (on version tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/release/*
