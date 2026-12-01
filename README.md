@@ -87,13 +87,17 @@ cp .env.example .env
 docker compose up --build
 ```
 
-### 3. Empaquetado de escritorio (PyInstaller)
+### 3. Instalación en Red Local Windows 10/11 (4 PCs) y Empaquetado (PyInstaller + Inno Setup)
 
+Para instalar en un comercio con **PC Principal (PostgreSQL 16 + FastAPI)** y **PCs Cliente (Tkinter)** en Windows 10/11, seguí la guía paso a paso en [`docs/INSTALACION_WINDOWS_LAN.md`](docs/INSTALACION_WINDOWS_LAN.md).
+
+Compilación local de ejecutables (en Windows):
 ```bash
 pip install pyinstaller
-python scripts/build_desktop.py
-# Genera el binario listo para distribuir en dist/APP_FARMACIA/
+python scripts/build_desktop.py --target all
+# Genera dist/APP_FARMACIA/ (cliente) y dist/APP_FARMACIA_API/ (servidor REST)
 ```
+También podés generar los `.exe` y el instalador `Setup_APP_FARMACIA_*.exe` automáticamente desde GitHub Actions con el workflow **Build Windows Binaries & Installer** (`.github/workflows/build-windows.yml`).
 
 ---
 
