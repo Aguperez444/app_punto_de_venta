@@ -18,12 +18,12 @@ class CartCheckoutPopup(BaseProjectPopupWindow):
     """Popup de revisión y confirmación del carrito multi-producto."""
 
     def __init__(self, parent, controller: ShowProductController, cart: SaleCart):
-        super().__init__(parent, width=960, height=540)
+        super().__init__(parent, width=1040, height=600)
         self.controller = controller
         self.cart = cart
         self.title("Carrito de Venta")
-        self.minsize(840, 480)
-        self.center_on_parent(960, 540)
+        self.minsize(920, 540)
+        self.center_on_parent(1040, 600)
         self.focus_set()
 
         self.header_frame = ttk.Frame(master=self)
@@ -129,22 +129,22 @@ class CartCheckoutPopup(BaseProjectPopupWindow):
     def render_view(self):
         self.label_title.pack(pady=(12, 2))
         self.label_hint.pack(pady=(0, 8))
-        self.header_frame.pack(fill="x", padx=20)
+        self.header_frame.pack(side="top", fill="x", padx=20)
 
-        self.scrollbar.pack(side="right", fill="y")
-        self.tree.pack(fill="both", expand=True)
-        self.table_frame.pack(fill="both", expand=True, padx=20, pady=8)
+        self.label_total.pack(side="left", padx=10)
+        self.btn_confirm.pack(side="right", padx=6, ipady=4)
+        self.btn_continue.pack(side="right", padx=6, ipady=4)
+        self.footer_frame.pack(side="bottom", fill="x", padx=20, pady=(8, 16))
 
         self.btn_plus.grid(row=0, column=0, padx=6)
         self.btn_minus.grid(row=0, column=1, padx=6)
         self.btn_remove.grid(row=0, column=2, padx=6)
         self.btn_clear.grid(row=0, column=3, padx=6)
-        self.item_controls_frame.pack(pady=6)
+        self.item_controls_frame.pack(side="bottom", pady=8)
 
-        self.label_total.pack(side="left", padx=10)
-        self.btn_confirm.pack(side="right", padx=6)
-        self.btn_continue.pack(side="right", padx=6)
-        self.footer_frame.pack(fill="x", padx=20, pady=(8, 16))
+        self.scrollbar.pack(side="right", fill="y")
+        self.tree.pack(fill="both", expand=True)
+        self.table_frame.pack(side="top", fill="both", expand=True, padx=20, pady=8)
 
         self.refresh_table()
 

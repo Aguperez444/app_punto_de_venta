@@ -32,19 +32,20 @@ class SalesRegisterWindow(BaseProjectPopupWindow, IHasTable):
         pass
 
     def __init__(self, parent, controller: RegisterSaleController, default_to_cart: bool = False):
-        super().__init__(parent, width=1020, height=520)
+        super().__init__(parent, width=1080, height=580)
         self.controller = controller
         self.default_to_cart = default_to_cart
 
         self.tecla_presionada = False
         self._current_stock: int | None = None
-        self.minsize(900, 480)
-        self.center_on_parent(1020, 520)
+        self.minsize(960, 540)
+        self.center_on_parent(1080, 580)
         self.focus_set()
 
         self.cantidad_vendida = ttk.StringVar(value="1")
         self.title_var = ttk.StringVar()
         self.stock_warning_var = ttk.StringVar(value="")
+        super().title("Registrar Venta")
 
         self._table = SearchTable(
             self,
@@ -156,21 +157,23 @@ class SalesRegisterWindow(BaseProjectPopupWindow, IHasTable):
     # endregion
 
     def render_view(self):
-        self.label_titulo.pack(pady=(14, 6))
+        self.label_titulo.pack(side="top", pady=(16, 6))
 
         self.label_entry.grid(row=0, column=0, padx=(0, 8))
         self.entry_cantidad_vendida.grid(row=0, column=1)
-        self.entry_frame.pack(pady=(4, 2))
-        self.label_stock_warning.pack(pady=(0, 6))
+        self.entry_frame.pack(side="top", pady=(4, 2))
+        self.label_stock_warning.pack(side="top", pady=(0, 6))
 
-        self.table.pack(fill="x", padx=24, pady=6)
+        # Botones e indicación empaquetados abajo primero para que jamás se corten
+        self.label_hint.pack(side="bottom", pady=(4, 16))
+        self.cancel_button.grid(row=0, column=0, padx=10, ipady=10)
+        self.add_to_cart_button.grid(row=0, column=1, padx=10, ipady=10)
+        self.confirm_button.grid(row=0, column=2, padx=10, ipady=10)
+        self.buttons_frame.pack(side="bottom", pady=(12, 6))
+
+        self.table.cuadro.configure(height=3)
+        self.table.pack(side="top", fill="both", expand=True, padx=24, pady=6)
         self.table.render_only_table()
-
-        self.cancel_button.grid(row=0, column=0, padx=8, ipady=10)
-        self.add_to_cart_button.grid(row=0, column=1, padx=8, ipady=10)
-        self.confirm_button.grid(row=0, column=2, padx=8, ipady=10)
-        self.buttons_frame.pack(pady=(14, 4))
-        self.label_hint.pack(pady=(0, 12))
 
         self.controller.show_product_data()
         self.entry_cantidad_vendida.focus_set()

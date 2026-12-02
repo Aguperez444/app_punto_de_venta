@@ -12,11 +12,11 @@ class SaleDetailPopup(BaseProjectPopupWindow):
     """Popup de solo lectura que muestra todos los ítems y subtotales de una venta."""
 
     def __init__(self, parent, sale_detail: SaleDetailDTO):
-        super().__init__(parent, width=920, height=500)
+        super().__init__(parent, width=1040, height=600)
         self.sale_detail = sale_detail
         self.title(f"Detalle de Venta #{sale_detail.venta_id or '-'}")
-        self.minsize(820, 440)
-        self.center_on_parent(920, 500)
+        self.minsize(920, 540)
+        self.center_on_parent(1040, 600)
         self.focus_set()
 
         self.header_frame = ttk.Frame(master=self)
@@ -87,13 +87,18 @@ class SaleDetailPopup(BaseProjectPopupWindow):
         self.destroy()
 
     def render_view(self):
-        self.label_title.pack(pady=(12, 2))
+        self.label_title.pack(pady=(14, 2))
         self.label_datetime.pack(pady=(0, 8))
-        self.header_frame.pack(fill="x", padx=20)
+        self.header_frame.pack(side="top", fill="x", padx=20)
+
+        # Empaquetar footer primero en side="bottom" garantiza que los botones nunca queden recortados
+        self.label_total.pack(side="left", padx=10)
+        self.button_close.pack(side="right", padx=10, ipady=4)
+        self.footer_frame.pack(side="bottom", fill="x", padx=20, pady=(10, 18))
 
         self.scrollbar.pack(side="right", fill="y")
         self.tree.pack(fill="both", expand=True)
-        self.table_frame.pack(fill="both", expand=True, padx=20, pady=10)
+        self.table_frame.pack(side="top", fill="both", expand=True, padx=20, pady=(8, 6))
 
         for idx, item in enumerate(self.sale_detail.items):
             tag = "par" if idx % 2 == 0 else "impar"
@@ -109,7 +114,3 @@ class SaleDetailPopup(BaseProjectPopupWindow):
                 ),
                 tags=(tag,),
             )
-
-        self.label_total.pack(side="left", padx=10)
-        self.button_close.pack(side="right", padx=10)
-        self.footer_frame.pack(fill="x", padx=20, pady=(4, 16))

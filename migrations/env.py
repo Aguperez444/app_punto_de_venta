@@ -73,8 +73,13 @@ def run_migrations_online() -> None:
         with engine.connect() as connection:
             is_pg = connection.dialect.name == "postgresql"
             if is_pg:
-                # Evita colisiones si varias PCs de la LAN inician simultáneamente
-                connection.execute(text("SELECT pg_advisory_lock(:k)"), {"k": _PG_MIGRATION_LOCK_KEY})
+                # Evita colisiones si varias PCs de la LAN inician simultáneamente.
+                # Cerrar la transacción implícita de SQLAlchemy 2.0 (el advisory lock es de sesión)
+                # para que Alembic gestione y haga COMMIT real de las migraciones.
+                connection.execute(
+                    text("SELECT pg_advisory_lock(:k)"), {"k": _PG_MIGRATION_LOCK_KEY}
+                )
+                connection.commit()
             try:
                 context.configure(
                     connection=connection,
@@ -86,11 +91,18 @@ def run_migrations_online() -> None:
 
                 with context.begin_transaction():
                     context.run_migrations()
+                if connection.in_transaction():
+                    connection.commit()
+            except Exception:
+                if connection.in_transaction():
+                    connection.rollback()
+                raise
             finally:
                 if is_pg:
                     connection.execute(
                         text("SELECT pg_advisory_unlock(:k)"), {"k": _PG_MIGRATION_LOCK_KEY}
                     )
+                    connection.commit()
     finally:
         engine.dispose()
 
