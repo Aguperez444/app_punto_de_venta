@@ -69,14 +69,16 @@ class MixinTableNavigation(ABC):
 
 class SearchTable(ttk.Frame):
     def __init__(self, parent: ttk.Frame|IHasTable, resolution_str: str, resolution: tuple, title: str,
-                 font_param: str = 'Calibri 24 bold', debounce_ms: int = 250):
+                 font_param: str = 'Calibri 24 bold', debounce_ms: int = 250,
+                 handler: IHasTable | None = None, show_price_date: bool = False):
 
         super().__init__(parent)
-        self.parent = parent
+        self.parent = handler if handler is not None else parent
         self.resolution_str = resolution_str
         self.resolution = resolution
         self._debounce_ms = debounce_ms
         self._search_after_id: str | None = None
+        self._show_price_date = show_price_date
         # --------------------------- frames --------------------------
         self.cuadro_frame = ttk.Frame(master=self)
 
@@ -104,12 +106,15 @@ class SearchTable(ttk.Frame):
         self._current_font_size = 14
         style = ttk.Style()
         style.configure('Treeview', rowheight=30)
-        self.cuadro = ttk.Treeview(master=self, columns=("col1", "col2", "col3", "col4"))
+        columns = ("col1", "col2", "col3", "col4", "col5") if self._show_price_date else ("col1", "col2", "col3", "col4")
+        self.cuadro = ttk.Treeview(master=self, columns=columns)
         self.cuadro.heading("#0", text="Producto", anchor='w')
         self.cuadro.heading("col1", text="Código", anchor='center')
         self.cuadro.heading("col2", text="Precio", anchor='e')
         self.cuadro.heading("col3", text="Detalle", anchor='w')
         self.cuadro.heading("col4", text="Stock", anchor='center')
+        if self._show_price_date:
+            self.cuadro.heading("col5", text="Últ. modif. precio", anchor='center')
 
         initial_width = max(int(self.resolution[0] * 0.85), 760) if self.resolution else 900
         self._apply_responsive_layout(initial_width)
@@ -165,11 +170,19 @@ class SearchTable(ttk.Frame):
                 font=('Calibri', font_size, 'italic'),
             )
 
-        self.cuadro.column("#0", width=int(usable * 0.31), minwidth=150, anchor="w", stretch=True)
-        self.cuadro.column("col1", width=int(usable * 0.12), minwidth=80, anchor="center", stretch=True)
-        self.cuadro.column("col2", width=int(usable * 0.16), minwidth=115, anchor="e", stretch=True)
-        self.cuadro.column("col3", width=int(usable * 0.31), minwidth=150, anchor="w", stretch=True)
-        self.cuadro.column("col4", width=int(usable * 0.10), minwidth=65, anchor="center", stretch=True)
+        if self._show_price_date:
+            self.cuadro.column("#0", width=int(usable * 0.27), minwidth=140, anchor="w", stretch=True)
+            self.cuadro.column("col1", width=int(usable * 0.10), minwidth=70, anchor="center", stretch=True)
+            self.cuadro.column("col2", width=int(usable * 0.14), minwidth=105, anchor="e", stretch=True)
+            self.cuadro.column("col3", width=int(usable * 0.26), minwidth=130, anchor="w", stretch=True)
+            self.cuadro.column("col4", width=int(usable * 0.08), minwidth=60, anchor="center", stretch=True)
+            self.cuadro.column("col5", width=int(usable * 0.15), minwidth=115, anchor="center", stretch=True)
+        else:
+            self.cuadro.column("#0", width=int(usable * 0.31), minwidth=150, anchor="w", stretch=True)
+            self.cuadro.column("col1", width=int(usable * 0.12), minwidth=80, anchor="center", stretch=True)
+            self.cuadro.column("col2", width=int(usable * 0.16), minwidth=115, anchor="e", stretch=True)
+            self.cuadro.column("col3", width=int(usable * 0.31), minwidth=150, anchor="w", stretch=True)
+            self.cuadro.column("col4", width=int(usable * 0.10), minwidth=65, anchor="center", stretch=True)
 
     def _on_table_configure(self, event):
         if event.width > 100:
@@ -253,10 +266,26 @@ class SearchTable(ttk.Frame):
             else:
                 tag = 'par' if contador % 2 == 0 else 'impar'
                 display_name = product.nombre
-            self.cuadro.insert("", "end", iid=str(product.id_producto), text=display_name, values=(product.codigo,
-                                                                          f'{product.precio}', product.detalle,
-                                                                          product.stock, product.id_producto),
-                               tags=tag)
+            if self._show_price_date:
+                price_dt = getattr(product, 'fecha_modificacion_precio', None)
+                price_dt_str = price_dt.strftime("%d/%m/%Y") if price_dt is not None else "Sin fecha"
+                row_values = (
+                    product.codigo,
+                    f'{product.precio}',
+                    product.detalle,
+                    product.stock,
+                    price_dt_str,
+                    product.id_producto,
+                )
+            else:
+                row_values = (
+                    product.codigo,
+                    f'{product.precio}',
+                    product.detalle,
+                    product.stock,
+                    product.id_producto,
+                )
+            self.cuadro.insert("", "end", iid=str(product.id_producto), text=display_name, values=row_values, tags=tag)
             contador += 1
         if contador == 0:
             self.results_count_var.set("Sin resultados")

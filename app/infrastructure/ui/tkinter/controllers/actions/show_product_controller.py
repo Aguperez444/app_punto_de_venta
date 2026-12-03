@@ -77,6 +77,10 @@ class ShowProductController:
         self.cart.add_item(product, quantity)
         self.notify_cart_changed()
 
+    def remove_item_from_cart(self, product_id: int) -> None:
+        self.cart.remove_item(product_id)
+        self.notify_cart_changed()
+
     def notify_cart_changed(self) -> None:
         if hasattr(self.view, "update_cart_summary"):
             self.view.update_cart_summary(
@@ -84,6 +88,8 @@ class ShowProductController:
                 total_units=self.cart.total_units,
                 total_str=str(self.cart.total),
             )
+        if hasattr(self.view, "render_cart_items"):
+            self.view.render_cart_items(self.cart.lines)
 
     def clear_cart(self) -> None:
         self.cart.clear()
