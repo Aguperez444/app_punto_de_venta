@@ -14,7 +14,7 @@ def test_config_first_run_and_persist_db_url(tmp_path, monkeypatch):
     cfg = ConfigFilesPersistence(base_dir=tmp_path)
 
     assert cfg.is_first_time_running() is True
-    assert cfg.obtener_tema() == "journal"
+    assert cfg.obtener_tema() == "journal_1"
     assert cfg.get_ruta_bdd() == ""
 
     cfg.set_new_bbd_route_in_config("postgresql+psycopg://user:pass@localhost:5432/farma")

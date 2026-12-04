@@ -13,6 +13,12 @@ from app.infrastructure.config.auth_service import AuthService
 from app.infrastructure.ui.tkinter.controllers.common.common_window_innit_controller import (
     CommonWindowInitController,
 )
+from app.infrastructure.ui.tkinter.themes import (
+    apply_theme_safely,
+    get_toggle_pair,
+    is_dark_theme,
+    register_custom_themes,
+)
 
 if TYPE_CHECKING:
     from app.infrastructure.ui.tkinter.custom_widgets.customRouter import RouterOutlet
@@ -136,16 +142,31 @@ class BaseProjectWindow(ttk.Window):
         self.geometry(self.window_geometry)
         self.img = Image.open(self.icon_path)
         self.icon: PhotoImage = ImageTk.PhotoImage(self.img)
-        self.theme = self.init_controller.obtener_tema_actual()
+
+        self._config_dir = self.init_controller.config_pointer.ruta_documents_catalogo
+        register_custom_themes(self.style, self._config_dir)
+        requested_theme = self.init_controller.obtener_tema_actual()
 
         self.minsize(400, 300)
         self.wm_iconphoto(False, self.icon)
-        self.style.theme_use(self.theme)
+        self.theme = apply_theme_safely(self.style, requested_theme)
 
         self.str_modo = ttk.StringVar()
-        self.str_modo.set("Modo claro")
-        if self.theme == "journal":
+        self._update_mode_label()
+
+    def _update_mode_label(self) -> None:
+        if is_dark_theme(self.theme, style=self.style, config_dir=self._config_dir):
+            self.str_modo.set("Modo claro")
+        else:
             self.str_modo.set("Modo oscuro")
+
+    def apply_theme(self, theme_name: str, *, persist: bool = True) -> str:
+        register_custom_themes(self.style, self._config_dir)
+        self.theme = apply_theme_safely(self.style, theme_name)
+        self._update_mode_label()
+        if persist:
+            self.init_controller.tema_cambiado(self.theme)
+        return self.theme
 
     def solicit_password(self, mode):
         _run_password_flow(self, self.auth_service, lambda: self.handle_correct_password(mode))
@@ -154,15 +175,8 @@ class BaseProjectWindow(ttk.Window):
         raise NotImplementedError("Subclasses should implement this method.")
 
     def cambiar_modo(self):
-        if self.theme == "journal":
-            self.style.theme_use("darkly")
-            self.theme = "darkly"
-            self.str_modo.set("Modo claro")
-        else:
-            self.style.theme_use("journal")
-            self.theme = "journal"
-            self.str_modo.set("Modo oscuro")
-        self.init_controller.tema_cambiado(self.theme)
+        target = get_toggle_pair(self.theme, style=self.style, config_dir=self._config_dir)
+        self.apply_theme(target, persist=True)
 
     def cerrar_ventana_alerta(self):
         raise NotImplementedError("Subclasses should implement this method.")
@@ -197,9 +211,7 @@ class BaseProjectView(StyledRoutedView):
         self.resolution_str = f"{self.resolution[0]}x{self.resolution[1]}"
 
         self.str_modo = ttk.StringVar()
-        self.str_modo.set("Modo claro")
-        if self.parent.theme == "journal":
-            self.str_modo.set("Modo oscuro")
+        self._sync_mode_label()
 
         self.button_theme = ttk.Button(
             master=self,
@@ -241,16 +253,21 @@ class BaseProjectView(StyledRoutedView):
             self.parent, self.auth_service, lambda: self.handle_correct_password(mode)
         )
 
-    def cambiar_modo(self):
-        if self.parent.theme == "journal":
-            self.parent.style.theme_use("darkly")
-            self.parent.theme = "darkly"
+    def _sync_mode_label(self) -> None:
+        config_dir = getattr(self.parent, "_config_dir", None)
+        if is_dark_theme(self.parent.theme, style=self.parent.style, config_dir=config_dir):
             self.str_modo.set("Modo claro")
         else:
-            self.parent.style.theme_use("journal")
-            self.parent.theme = "journal"
             self.str_modo.set("Modo oscuro")
-        self.init_controller.tema_cambiado(self.parent.theme)
+
+    def cambiar_modo(self):
+        if hasattr(self.parent, "cambiar_modo"):
+            self.parent.cambiar_modo()
+        else:
+            target = get_toggle_pair(self.parent.theme, style=self.parent.style)
+            self.parent.theme = apply_theme_safely(self.parent.style, target)
+            self.init_controller.tema_cambiado(self.parent.theme)
+        self._sync_mode_label()
 
     def get_screen_resolution(self):
         return self.init_controller.get_screen_resolution()
@@ -304,7 +321,7 @@ class BaseProjectPopupWindow(ttk.Toplevel):
         self.theme = main_win.theme
 
         self.wm_iconphoto(False, self.icon)
-        self.style.theme_use(self.theme)
+        self.theme = apply_theme_safely(self.style, self.theme)
 
         try:
             self.transient(main_win)
@@ -317,9 +334,7 @@ class BaseProjectPopupWindow(ttk.Toplevel):
         self.minsize(600, 420)
 
         self.str_modo = ttk.StringVar()
-        self.str_modo.set("Modo claro")
-        if self.theme == "journal":
-            self.str_modo.set("Modo oscuro")
+        self._sync_popup_mode_label()
 
         self.button_theme = ttk.Button(
             master=self,
@@ -373,20 +388,24 @@ class BaseProjectPopupWindow(ttk.Toplevel):
     def solicit_password(self, mode):
         _run_password_flow(self, self.auth_service, lambda: self.handle_correct_password(mode))
 
-    def cambiar_modo(self):
-        if self.theme == "journal":
-            self.style.theme_use("darkly")
-            self._main_window.style.theme_use("darkly")
-            self.theme = "darkly"
-            self._main_window.theme = "darkly"
+    def _sync_popup_mode_label(self) -> None:
+        config_dir = getattr(self._main_window, "_config_dir", None)
+        if is_dark_theme(self.theme, style=self.style, config_dir=config_dir):
             self.str_modo.set("Modo claro")
         else:
-            self.style.theme_use("journal")
-            self._main_window.style.theme_use("journal")
-            self.theme = "journal"
-            self._main_window.theme = "journal"
             self.str_modo.set("Modo oscuro")
-        self.init_controller.tema_cambiado(self.theme)
+
+    def cambiar_modo(self):
+        if hasattr(self._main_window, "cambiar_modo"):
+            self._main_window.cambiar_modo()
+            self.theme = self._main_window.theme
+            apply_theme_safely(self.style, self.theme)
+        else:
+            target = get_toggle_pair(self.theme, style=self.style)
+            self.theme = apply_theme_safely(self.style, target)
+            self._main_window.theme = apply_theme_safely(self._main_window.style, self.theme)
+            self.init_controller.tema_cambiado(self.theme)
+        self._sync_popup_mode_label()
 
     def get_screen_resolution(self):
         return self.init_controller.get_screen_resolution()

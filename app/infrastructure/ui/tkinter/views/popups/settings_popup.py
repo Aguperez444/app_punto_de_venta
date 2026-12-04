@@ -1,10 +1,21 @@
 from __future__ import annotations
 
 from tkinter import filedialog, messagebox
+import tkinter as tk
 import ttkbootstrap as ttk
 
 from app.domain.custom_errors import DomainValidationError
 from app.infrastructure.database.sqlalchemy.engine_factory import test_db_connection
+from app.infrastructure.ui.tkinter.themes import (
+    export_template_themes_file,
+    get_available_themes,
+    get_custom_themes_path,
+    get_theme_colors,
+    is_dark_theme,
+    parse_ttkcreator_file,
+    register_custom_themes,
+    save_user_themes_to_file,
+)
 from app.infrastructure.ui.tkinter.views.abstract.base_window_abstract_class import (
     BaseProjectPopupWindow,
 )
@@ -12,12 +23,13 @@ from app.infrastructure.ui.tkinter.views.windows.find_bdd_window import run_alem
 
 
 class SettingsPopup(BaseProjectPopupWindow):
-    """Popup de configuración accesible desde el menú principal (BDD + Contraseña admin)."""
+    """Popup de configuración accesible desde el menú principal (BDD + Seguridad + Apariencia)."""
 
-    def __init__(self, parent):
+    def __init__(self, parent, on_theme_change=None):
         # parent es MainMenuWindow (BaseProjectWindow); BaseProjectPopupWindow espera parent.parent
         # adaptamos soportando tanto MainMenuWindow como vistas ruteadas
         self._main_window = parent if hasattr(parent, "style") else parent.parent
+        self._on_theme_change = on_theme_change
         ttk.Toplevel.__init__(self, self._main_window)
         self.parent = self._main_window
         self.container = getattr(self._main_window, "container", None)
@@ -29,7 +41,7 @@ class SettingsPopup(BaseProjectPopupWindow):
         )
 
         self.title("Configuración del Sistema")
-        self.minsize(820, 480)
+        self.minsize(860, 520)
         self.bind("<Escape>", lambda _e: self.destroy())
         self.focus_set()
 
@@ -40,14 +52,18 @@ class SettingsPopup(BaseProjectPopupWindow):
         self.new_pwd_var = ttk.StringVar(value="")
         self.confirm_pwd_var = ttk.StringVar(value="")
 
+        self.selected_theme_var = ttk.StringVar(value=self._main_window.theme)
+        self.theme_status_var = ttk.StringVar(value="")
+        self._swatch_labels: dict[str, tk.Label] = {}
+
         self._build_ui()
         self.update_idletasks()
         from app.infrastructure.ui.tkinter.controllers.common.common_window_innit_controller import (
             CommonWindowInitController,
         )
 
-        final_w = max(self.winfo_reqwidth() + 48, 860)
-        final_h = max(self.winfo_reqheight() + 24, 500)
+        final_w = max(self.winfo_reqwidth() + 48, 880)
+        final_h = max(self.winfo_reqheight() + 24, 540)
         CommonWindowInitController.center_window_on_parent(
             self, self._main_window, final_w, final_h
         )
@@ -142,6 +158,102 @@ class SettingsPopup(BaseProjectPopupWindow):
             command=self._save_password,
         ).grid(row=row, column=0, columnspan=2, pady=14)
 
+        # --- Tab Apariencia / Paletas de colores ---
+        theme_tab = ttk.Frame(notebook, padding=16)
+        notebook.add(theme_tab, text="Apariencia")
+
+        ttk.Label(
+            theme_tab,
+            text="Tema visual y paleta de colores:",
+            font="Arial 11 bold",
+        ).pack(anchor="w", pady=(0, 8))
+
+        picker_frame = ttk.Frame(theme_tab)
+        picker_frame.pack(fill="x", pady=4)
+
+        ttk.Label(picker_frame, text="Tema:", width=8).pack(side="left")
+        config_dir = self.config.ruta_documents_catalogo
+        register_custom_themes(self._main_window.style, config_dir)
+        available_themes = get_available_themes(self._main_window.style, config_dir)
+        self.theme_combo = ttk.Combobox(
+            picker_frame,
+            textvariable=self.selected_theme_var,
+            values=available_themes,
+            state="readonly",
+            width=28,
+        )
+        self.theme_combo.pack(side="left", padx=(0, 10))
+        self.theme_combo.bind("<<ComboboxSelected>>", lambda _e: self._update_palette_preview())
+
+        ttk.Button(
+            picker_frame,
+            text="Aplicar y guardar tema",
+            bootstyle="success",
+            command=self._apply_selected_theme,
+        ).pack(side="left")
+
+        preview_frame = ttk.Labelframe(theme_tab, text=" Vista previa de paleta ", padding=10)
+        preview_frame.pack(fill="x", pady=(12, 8))
+
+        swatch_keys = [
+            ("primary", "Primario"),
+            ("secondary", "Secundario"),
+            ("success", "Éxito"),
+            ("info", "Info"),
+            ("warning", "Alerta"),
+            ("danger", "Peligro"),
+            ("bg", "Fondo"),
+            ("fg", "Texto"),
+        ]
+        for idx, (key, caption) in enumerate(swatch_keys):
+            lbl = tk.Label(
+                preview_frame,
+                text=caption,
+                width=10,
+                pady=6,
+                relief="groove",
+                font=("Arial", 9, "bold"),
+            )
+            lbl.grid(row=0, column=idx, padx=3, pady=2)
+            self._swatch_labels[key] = lbl
+
+        self._update_palette_preview()
+
+        custom_hint = (
+            "Paletas propias: puede diseñar temas visualmente ejecutando 'python -m ttkcreator' "
+            "e importar el archivo exportado (.json, user.py o *_theme.py), o editar directamente "
+            f"{get_custom_themes_path(config_dir)}."
+        )
+        ttk.Label(
+            theme_tab,
+            text=custom_hint,
+            font="Arial 9 italic",
+            wraplength=780,
+            justify="left",
+        ).pack(anchor="w", pady=(8, 8))
+
+        custom_btns = ttk.Frame(theme_tab)
+        custom_btns.pack(anchor="w", pady=4)
+        ttk.Button(
+            custom_btns,
+            text="Importar tema (ttkcreator .json / .py)",
+            bootstyle="info",
+            command=self._import_custom_theme,
+        ).pack(side="left", padx=(0, 10))
+        ttk.Button(
+            custom_btns,
+            text="Crear plantilla custom_themes.json",
+            bootstyle="secondary",
+            command=self._export_theme_template,
+        ).pack(side="left")
+
+        ttk.Label(
+            theme_tab,
+            textvariable=self.theme_status_var,
+            font="Arial 10 italic",
+            wraplength=780,
+        ).pack(anchor="w", pady=(8, 0))
+
         ttk.Button(self, text="Cerrar", bootstyle="secondary", width=16, command=self.destroy).pack(
             pady=(4, 14)
         )
@@ -202,3 +314,93 @@ class SettingsPopup(BaseProjectPopupWindow):
             self.confirm_pwd_var.set("")
         except DomainValidationError as exc:
             messagebox.showerror("Error", str(exc), parent=self)
+
+    @staticmethod
+    def _contrast_fg(hex_color: str) -> str:
+        raw = hex_color.lstrip("#")
+        if len(raw) == 3:
+            raw = "".join(ch * 2 for ch in raw)
+        if len(raw) != 6:
+            return "#ffffff"
+        try:
+            r, g, b = int(raw[0:2], 16), int(raw[2:4], 16), int(raw[4:6], 16)
+            luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+            return "#000000" if luminance > 0.58 else "#ffffff"
+        except ValueError:
+            return "#ffffff"
+
+    def _update_palette_preview(self) -> None:
+        theme_name = self.selected_theme_var.get()
+        config_dir = self.config.ruta_documents_catalogo
+        colors = get_theme_colors(theme_name, style=self._main_window.style, config_dir=config_dir)
+        for key, lbl in self._swatch_labels.items():
+            bg_hex = colors.get(key, "#cccccc")
+            try:
+                lbl.configure(bg=bg_hex, fg=self._contrast_fg(bg_hex))
+            except Exception:
+                pass
+        mode_str = (
+            "oscuro"
+            if is_dark_theme(theme_name, style=self._main_window.style, config_dir=config_dir)
+            else "claro"
+        )
+        self.theme_status_var.set(f"Tema seleccionado: {theme_name} (modo {mode_str}).")
+
+    def _apply_selected_theme(self) -> None:
+        chosen = self.selected_theme_var.get().strip()
+        if not chosen:
+            return
+        applied = self._main_window.apply_theme(chosen, persist=True)
+        self.selected_theme_var.set(applied)
+        self._update_palette_preview()
+        if callable(self._on_theme_change):
+            self._on_theme_change()
+        self.theme_status_var.set(f"Tema '{applied}' aplicado y guardado correctamente.")
+
+    def _import_custom_theme(self) -> None:
+        selected_file = filedialog.askopenfilename(
+            parent=self,
+            title="Importar tema desde ttkcreator o JSON",
+            filetypes=[
+                ("Temas ttkcreator / JSON", "*.json *.py"),
+                ("JSON", "*.json"),
+                ("Python (user.py / *_theme.py)", "*.py"),
+                ("Todos los archivos", "*.*"),
+            ],
+        )
+        if not selected_file:
+            return
+        try:
+            imported = parse_ttkcreator_file(selected_file)
+            config_dir = self.config.ruta_documents_catalogo
+            target_path = get_custom_themes_path(config_dir)
+            save_user_themes_to_file(target_path, imported)
+            register_custom_themes(self._main_window.style, config_dir)
+
+            available = get_available_themes(self._main_window.style, config_dir)
+            self.theme_combo.configure(values=available)
+            first_imported = next(iter(imported.keys()))
+            self.selected_theme_var.set(first_imported)
+            self._apply_selected_theme()
+            names = ", ".join(imported.keys())
+            messagebox.showinfo(
+                "Tema importado",
+                f"Se importó correctamente: {names}.\nGuardado en:\n{target_path}",
+                parent=self,
+            )
+        except Exception as exc:
+            messagebox.showerror("Error al importar tema", str(exc), parent=self)
+
+    def _export_theme_template(self) -> None:
+        try:
+            config_dir = self.config.ruta_documents_catalogo
+            out_path = export_template_themes_file(config_dir)
+            self.theme_status_var.set(f"Plantilla creada en: {out_path}")
+            messagebox.showinfo(
+                "Plantilla generada",
+                f"Se guardó la plantilla editable en:\n{out_path}\n\n"
+                "Puede editar los colores hexadecimales o agregar nuevos temas y luego seleccionarlos aquí.",
+                parent=self,
+            )
+        except Exception as exc:
+            messagebox.showerror("Error", f"No se pudo crear la plantilla: {exc}", parent=self)

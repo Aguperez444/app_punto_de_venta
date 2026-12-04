@@ -10,7 +10,7 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_THEME = "journal"
+_DEFAULT_THEME = "journal_1"
 _PROGRAM_VERSION = "2.1.0"
 
 
