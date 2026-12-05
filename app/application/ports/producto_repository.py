@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 
 from app.domain.models.precio import Precio
@@ -17,6 +18,9 @@ class ProductFilter:
     only_no_stock: bool = False
     alphabetical: bool = False
     include_inactive: bool = False
+    price_updated_before: datetime | None = None
+    include_null_price_date: bool = True
+    only_null_price_date: bool = False
     limit: int | None = None
     offset: int = 0
 
@@ -63,17 +67,42 @@ class IProductoRepository(ABC):
         pass
 
     @abstractmethod
-    def update_all_prices(self, percent_multiplier: Decimal = Decimal("1")) -> None:
+    def update_all_prices(
+        self,
+        percent_multiplier: Decimal = Decimal("1"),
+        updated_at: datetime | None = None,
+    ) -> None:
         pass
+
+    def update_filtered_prices(
+        self,
+        filtro: ProductFilter,
+        percent_multiplier: Decimal = Decimal("1"),
+        updated_at: datetime | None = None,
+    ) -> int:
+        matching = self.list_products(filtro)
+        ids = [p.id_producto for p in matching if p.id_producto is not None]
+        if not ids:
+            return 0
+        self.update_selected_product_prices(ids, percent_multiplier, updated_at=updated_at)
+        return len(ids)
 
     @abstractmethod
     def update_selected_product_prices(
-        self, ids_list: list[int], percent_multiplier: Decimal = Decimal("1")
+        self,
+        ids_list: list[int],
+        percent_multiplier: Decimal = Decimal("1"),
+        updated_at: datetime | None = None,
     ) -> None:
         pass
 
     @abstractmethod
-    def update_price_to_new_value(self, ids_list: list[int], new_price: Precio) -> None:
+    def update_price_to_new_value(
+        self,
+        ids_list: list[int],
+        new_price: Precio,
+        updated_at: datetime | None = None,
+    ) -> None:
         pass
 
     @abstractmethod
@@ -83,6 +112,45 @@ class IProductoRepository(ABC):
     @abstractmethod
     def set_active(self, product_id: int, active: bool) -> bool:
         pass
+
+    def set_active_bulk(self, product_ids: list[int], active: bool) -> int:
+        count = 0
+        for pid in product_ids:
+            if self.set_active(pid, active):
+                count += 1
+        return count
+
+    def get_stale_products(
+        self,
+        cutoff_date: datetime | None = None,
+        *,
+        only_never_sold: bool = False,
+        exclude_never_sold: bool = False,
+        min_created_before: datetime | None = None,
+        limit: int | None = 200,
+    ) -> list[tuple[Producto, datetime | None]]:
+        return []
+
+    def get_slow_moving_products(
+        self,
+        period_start: datetime,
+        *,
+        min_created_before: datetime | None = None,
+        only_with_stock: bool = True,
+        exclude_never_sold: bool = False,
+        max_units_sold: int = 2,
+        limit: int | None = 150,
+    ) -> list[tuple[Producto, int, int, Decimal, datetime | None]]:
+        return []
+
+    def get_fast_moving_products(
+        self,
+        period_start: datetime,
+        *,
+        min_units_sold: int = 1,
+        limit: int | None = 150,
+    ) -> list[tuple[Producto, int, int, Decimal, datetime | None]]:
+        return []
 
     # Conveniencias de compatibilidad delegando a list_products
     def get_all_products(self) -> list[Producto]:

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from app.domain.custom_errors import DomainValidationError
 from app.domain.models.precio import Precio
 from app.domain.models.stock import Stock
@@ -16,6 +18,8 @@ class Producto:
         codigo_de_barras: str | None,
         stock: Stock,
         activo: bool = True,
+        fecha_creacion: datetime | None = None,
+        fecha_modificacion_precio: datetime | None = None,
         *,
         validate: bool = True,
     ):
@@ -35,6 +39,8 @@ class Producto:
         self._codigo_de_barras = (codigo_de_barras or "").strip()
         self._stock = stock
         self._activo = bool(activo)
+        self._fecha_creacion = fecha_creacion
+        self._fecha_modificacion_precio = fecha_modificacion_precio
 
     @classmethod
     def from_persistence(
@@ -47,6 +53,8 @@ class Producto:
         codigo_de_barras: str | None,
         stock: Stock,
         activo: bool = True,
+        fecha_creacion: datetime | None = None,
+        fecha_modificacion_precio: datetime | None = None,
     ) -> Producto:
         """Rehidrata un Producto existente desde la BDD sin rechazar datos legacy incompletos."""
         return cls(
@@ -58,6 +66,8 @@ class Producto:
             codigo_de_barras=codigo_de_barras,
             stock=stock,
             activo=activo,
+            fecha_creacion=fecha_creacion,
+            fecha_modificacion_precio=fecha_modificacion_precio,
             validate=False,
         )
 
@@ -87,6 +97,8 @@ class Producto:
         codigo_de_barras: str | None,
         stock_param: str,
         activo: bool = True,
+        fecha_creacion: datetime | None = None,
+        fecha_modificacion_precio: datetime | None = None,
     ) -> Producto:
         precio = Precio.from_string(precio_param)
         stock = Stock.from_string(stock_param)
@@ -100,6 +112,8 @@ class Producto:
             codigo_de_barras=codigo_de_barras,
             stock=stock,
             activo=activo,
+            fecha_creacion=fecha_creacion,
+            fecha_modificacion_precio=fecha_modificacion_precio,
         )
 
     @property
@@ -137,6 +151,14 @@ class Producto:
     @property
     def activo(self) -> bool:
         return self._activo
+
+    @property
+    def fecha_creacion(self) -> datetime | None:
+        return self._fecha_creacion
+
+    @property
+    def fecha_modificacion_precio(self) -> datetime | None:
+        return self._fecha_modificacion_precio
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Producto):

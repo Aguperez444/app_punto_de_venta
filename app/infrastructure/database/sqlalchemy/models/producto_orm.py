@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, CheckConstraint, Index, Integer, Numeric, String, true
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Index, Integer, Numeric, String, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.database.sqlalchemy.base import Base
@@ -17,6 +18,8 @@ class ProductoORM(Base):
         Index("ix_productos_codigo_de_barras", "codigo_de_barras"),
         Index("ix_productos_stock", "stock"),
         Index("ix_productos_activo", "activo"),
+        Index("ix_productos_fecha_creacion", "fecha_creacion"),
+        Index("ix_productos_fecha_mod_precio", "fecha_modificacion_precio"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -29,3 +32,5 @@ class ProductoORM(Base):
     activo: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
+    fecha_creacion: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    fecha_modificacion_precio: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

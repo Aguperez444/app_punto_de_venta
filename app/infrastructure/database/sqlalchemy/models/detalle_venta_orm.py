@@ -20,6 +20,7 @@ class DetalleVentaORM(Base):
         CheckConstraint("precio_unitario_actual >= 0", name="ck_detalle_precio_no_negativo"),
         Index("ix_detalle_venta_id_venta", "id_venta"),
         Index("ix_detalle_venta_id_producto", "id_producto"),
+        Index("ix_detalle_venta_prod_venta", "id_producto", "id_venta"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

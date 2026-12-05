@@ -23,6 +23,8 @@ class ProductoMapper:
             codigo_de_barras=row.codigo_de_barras or "",
             stock=Stock(safe_stock),
             activo=bool(getattr(row, "activo", True)),
+            fecha_creacion=getattr(row, "fecha_creacion", None),
+            fecha_modificacion_precio=getattr(row, "fecha_modificacion_precio", None),
         )
 
     @staticmethod
@@ -36,6 +38,8 @@ class ProductoMapper:
             codigo_de_barras=product.codigo_de_barras,
             stock=product.stock.value,
             activo=product.activo,
+            fecha_creacion=product.fecha_creacion,
+            fecha_modificacion_precio=product.fecha_modificacion_precio,
         )
 
     @staticmethod
@@ -48,4 +52,6 @@ class ProductoMapper:
             codigo_de_barras=product.codigo_de_barras,
             stock=product.stock.value,
             activo=product.activo,
+            fecha_creacion=product.fecha_creacion,
+            fecha_modificacion_precio=product.fecha_modificacion_precio,
         )
