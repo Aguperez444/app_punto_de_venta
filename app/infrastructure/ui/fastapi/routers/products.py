@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.application.dto.product_dto import ProductDTO
@@ -18,8 +19,10 @@ from app.infrastructure.ui.fastapi.schemas import (
     MessageResponse,
     ProductCreateRequest,
     ProductListResponse,
+    ProductMovementResponse,
     ProductResponse,
     ProductUpdateRequest,
+    StaleProductResponse,
     StockAdjustRequest,
 )
 from app.infrastructure.ui.fastapi.security import verify_api_key
@@ -37,6 +40,12 @@ def list_products(
     only_no_stock: bool = Query(default=False),
     alphabetical: bool = Query(default=False),
     include_inactive: bool = Query(default=False),
+    price_updated_before: datetime | None = Query(
+        default=None,
+        description="Filtrar productos cuya última modificación de precio sea anterior a esta fecha",
+    ),
+    include_null_price_date: bool = Query(default=True),
+    only_null_price_date: bool = Query(default=False),
     limit: int | None = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     uow_factory: UowFactory = Depends(get_uow_factory),
@@ -46,6 +55,9 @@ def list_products(
         only_no_stock=only_no_stock,
         alphabetical=alphabetical,
         include_inactive=include_inactive,
+        price_updated_before=price_updated_before,
+        include_null_price_date=include_null_price_date,
+        only_null_price_date=only_null_price_date,
         limit=limit,
         offset=offset,
     )
@@ -56,6 +68,61 @@ def list_products(
         total=total,
         items=[ProductResponse.from_dto(ProductDTO.from_domain(p)) for p in products],
     )
+
+
+@router.get("/stale", response_model=list[StaleProductResponse])
+def list_stale_products(
+    inactive_days: int = Query(default=180, ge=1, le=3650),
+    only_never_sold: bool = Query(default=False),
+    exclude_never_sold: bool = Query(default=False),
+    min_age_days: int = Query(default=90, ge=0, le=3650),
+    limit: int = Query(default=200, ge=1, le=1000),
+    uow_factory: UowFactory = Depends(get_uow_factory),
+) -> list[StaleProductResponse]:
+    stale = QueryProducts(uow_factory).get_stale_products(
+        inactive_days=inactive_days,
+        only_never_sold=only_never_sold,
+        exclude_never_sold=exclude_never_sold,
+        min_age_days=min_age_days,
+        limit=limit,
+    )
+    return [StaleProductResponse.from_dto(dto) for dto in stale]
+
+
+@router.get("/movement/slow", response_model=list[ProductMovementResponse])
+def list_slow_moving_products(
+    days: int = Query(default=90, ge=1, le=3650),
+    min_age_days: int = Query(default=90, ge=0, le=3650),
+    only_with_stock: bool = Query(default=True),
+    exclude_never_sold: bool = Query(default=False),
+    max_units: int = Query(default=2, ge=0, le=1000),
+    limit: int = Query(default=150, ge=1, le=1000),
+    uow_factory: UowFactory = Depends(get_uow_factory),
+) -> list[ProductMovementResponse]:
+    items = QueryProducts(uow_factory).get_slow_moving_products(
+        period_days=days,
+        min_age_days=min_age_days,
+        only_with_stock=only_with_stock,
+        exclude_never_sold=exclude_never_sold,
+        max_units_sold=max_units,
+        limit=limit,
+    )
+    return [ProductMovementResponse.from_dto(dto) for dto in items]
+
+
+@router.get("/movement/fast", response_model=list[ProductMovementResponse])
+def list_fast_moving_products(
+    days: int = Query(default=30, ge=1, le=3650),
+    min_units: int = Query(default=1, ge=1, le=10000),
+    limit: int = Query(default=150, ge=1, le=1000),
+    uow_factory: UowFactory = Depends(get_uow_factory),
+) -> list[ProductMovementResponse]:
+    items = QueryProducts(uow_factory).get_fast_moving_products(
+        period_days=days,
+        min_units_sold=min_units,
+        limit=limit,
+    )
+    return [ProductMovementResponse.from_dto(dto) for dto in items]
 
 
 @router.get("/barcode/{barcode}", response_model=ProductResponse)
@@ -188,7 +255,17 @@ def update_prices_bulk(
             detail="Debe especificar 'percent' o 'new_price'.",
         )
 
-    if payload.apply_to_all:
+    if payload.apply_to_all or payload.price_updated_before is not None or payload.only_null_price_date:
+        if payload.price_updated_before is not None or payload.only_null_price_date:
+            filtro = ProductFilter(
+                price_updated_before=payload.price_updated_before,
+                include_null_price_date=payload.include_null_price_date,
+                only_null_price_date=payload.only_null_price_date,
+            )
+            updated_count = uc.update_by_filter(filtro, str(payload.percent))
+            return MessageResponse(
+                message=f"Precios actualizados correctamente en {updated_count} producto(s) filtrados."
+            )
         uc.update_all(str(payload.percent))
         return MessageResponse(message="Precios de todos los productos actualizados correctamente.")
 

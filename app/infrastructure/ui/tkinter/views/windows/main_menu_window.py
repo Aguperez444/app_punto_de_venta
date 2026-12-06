@@ -4,6 +4,7 @@ from tkrouter import StyledRoutedView, RouteLinkButton, create_router, get_route
 from app.infrastructure.ui.tkinter.custom_widgets.customRouter import RouterOutlet
 
 from app.infrastructure.ui.tkinter.views.abstract.base_window_abstract_class import BaseProjectWindow
+from app.infrastructure.ui.tkinter.themes import configure_app_styles
 
 from app.infrastructure.ui.tkinter.views.views.show_products_view import ShowProductsView
 from app.infrastructure.ui.tkinter.views.views.add_product_view import AddProductsView
@@ -11,6 +12,12 @@ from app.infrastructure.ui.tkinter.views.views.edit_prices_view import EditPrice
 from app.infrastructure.ui.tkinter.views.views.show_sales_list_view import ShowSalesListView
 from app.infrastructure.ui.tkinter.views.views.add_stock_view import AddStockView
 from app.infrastructure.ui.tkinter.views.views.edit_product_info_view import EditProductInfoView
+from app.infrastructure.ui.tkinter.views.views.deactivate_products_view import (
+    DeactivateProductsView,
+)
+from app.infrastructure.ui.tkinter.views.views.product_movement_view import (
+    ProductMovementView,
+)
 from app.infrastructure.ui.tkinter.views.views.show_no_stock_list_view import ShowNoStockView
 from app.infrastructure.ui.tkinter.views.popups.settings_popup import SettingsPopup
 
@@ -82,6 +89,20 @@ class MainMenuRoutedView(StyledRoutedView):
             width=26,
             style="my.TButton",
         )
+        self.button_deactivate_products = ttk.Button(
+            master=self.frame_for_buttons,
+            text="Dar de baja productos",
+            command=lambda: self.parent.solicit_password(2),
+            width=26,
+            style="my.TButton",
+        )
+        self.button_product_movement = ttk.Button(
+            master=self.frame_for_buttons,
+            text="Movimiento de productos",
+            command=lambda: self.parent.solicit_password(3),
+            width=26,
+            style="my.TButton",
+        )
 
         self._menu_items: list[tuple[ttk.Button, str]] = [
             (self.button_search, "Buscar productos"),
@@ -92,6 +113,8 @@ class MainMenuRoutedView(StyledRoutedView):
             # Opciones protegidas con contraseña agrupadas al final
             (self.button_edit_prices, "Actualizar los precios"),
             (self.button_edit_info, "Editar productos"),
+            (self.button_deactivate_products, "Dar de baja productos"),
+            (self.button_product_movement, "Movimiento de productos"),
         ]
         self._selected_index = 0
 
@@ -120,7 +143,7 @@ class MainMenuRoutedView(StyledRoutedView):
 
         for idx, (btn, _label) in enumerate(self._menu_items):
             btn.configure(takefocus=False)
-            btn.pack(pady=13, ipady=3)
+            btn.pack(pady=10, ipady=2)
             btn.bind("<Enter>", lambda _e, i=idx: self._select_index(i))
 
         self._apply_selection_highlight()
@@ -133,21 +156,21 @@ class MainMenuRoutedView(StyledRoutedView):
         self.after_idle(self._focus_menu)
 
     def _open_settings(self) -> None:
-        SettingsPopup(self.parent)
+        SettingsPopup(self.parent, on_theme_change=self._refresh_styles_after_theme)
         self.after_idle(self._focus_menu)
 
     def _configure_styles(self) -> None:
-        style = ttk.Style()
-        style.configure("my.TButton", font="arial 12 bold")
-        style.configure("danger.TButton", font="arial 11 bold")
-        style.configure("success.TButton", font="arial 12 bold")
-        style.configure("warning.TButton", font="arial 11 bold")
-        style.configure("info.TButton", font="arial 12 bold")
+        configure_app_styles(ttk.Style())
+
+    def _refresh_styles_after_theme(self) -> None:
+        if not self.winfo_exists():
+            return
+        self._configure_styles()
+        self._apply_selection_highlight()
 
     def _toggle_theme_and_refresh(self) -> None:
         self.parent.cambiar_modo()
-        self._configure_styles()
-        self._apply_selection_highlight()
+        self._refresh_styles_after_theme()
         self._focus_menu()
 
     def _focus_menu(self) -> None:
@@ -220,6 +243,8 @@ class MainMenuWindow(BaseProjectWindow):
             "/showSalesList": ShowSalesListView,
             "/addStock": AddStockView,
             "/editProductInfo": EditProductInfoView,
+            "/deactivateProducts": DeactivateProductsView,
+            "/productMovement": ProductMovementView,
             "/showNoStockList": ShowNoStockView,
         }
 
@@ -237,3 +262,7 @@ class MainMenuWindow(BaseProjectWindow):
             get_router().navigate("/editPrices")
         elif mode == 1:
             get_router().navigate("/editProductInfo")
+        elif mode == 2:
+            get_router().navigate("/deactivateProducts")
+        elif mode == 3:
+            get_router().navigate("/productMovement")

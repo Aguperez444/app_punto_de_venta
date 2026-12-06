@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.application.dto.product_dto import ProductDTO
+from app.application.dto.product_dto import ProductDTO, ProductMovementDTO, StaleProductDTO
 from app.application.dto.sales_dto import SaleDetailDTO, SaleItemDTO, SaleSummaryDTO
 
 
@@ -53,6 +53,18 @@ class BulkPriceUpdateRequest(BaseModel):
         default=None,
         description="Precio fijo a asignar a los productos indicados en product_ids",
     )
+    price_updated_before: datetime | None = Field(
+        default=None,
+        description="Si se indica (con apply_to_all=True), actualiza solo productos sin modificación de precio desde esta fecha",
+    )
+    include_null_price_date: bool = Field(
+        default=True,
+        description="Incluir productos legacy sin fecha de modificación de precio al filtrar por price_updated_before",
+    )
+    only_null_price_date: bool = Field(
+        default=False,
+        description="Si es true (con apply_to_all=True), actualiza solo productos sin fecha de modificación de precio registrada",
+    )
 
 
 class ProductResponse(BaseModel):
@@ -65,6 +77,8 @@ class ProductResponse(BaseModel):
     codigo_de_barras: str
     stock: int
     activo: bool
+    fecha_creacion: datetime | None = None
+    fecha_modificacion_precio: datetime | None = None
 
     @classmethod
     def from_dto(cls, dto: ProductDTO) -> ProductResponse:
@@ -74,6 +88,46 @@ class ProductResponse(BaseModel):
 class ProductListResponse(BaseModel):
     total: int
     items: list[ProductResponse]
+
+
+class StaleProductResponse(BaseModel):
+    id_producto: int | None
+    nombre: str
+    codigo: str
+    precio: Decimal
+    precio_str: str
+    detalle: str
+    stock: int
+    ultima_venta: datetime | None
+    ultima_venta_str: str
+    dias_sin_venta: int | None
+    fecha_creacion: datetime | None = None
+
+    @classmethod
+    def from_dto(cls, dto: StaleProductDTO) -> StaleProductResponse:
+        return cls(**dto.__dict__)
+
+
+class ProductMovementResponse(BaseModel):
+    id_producto: int | None
+    nombre: str
+    codigo: str
+    precio: Decimal
+    precio_str: str
+    stock: int
+    unidades_vendidas: int
+    cantidad_ventas: int
+    ingresos: Decimal
+    ingresos_str: str
+    ultima_venta: datetime | None
+    ultima_venta_str: str
+    dias_sin_venta: int | None
+    fecha_creacion: datetime | None = None
+    sugerencia: str
+
+    @classmethod
+    def from_dto(cls, dto: ProductMovementDTO) -> ProductMovementResponse:
+        return cls(**dto.__dict__)
 
 
 class SaleItemRequest(BaseModel):
