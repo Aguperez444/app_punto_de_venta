@@ -165,6 +165,27 @@ def test_stock_adjustments_and_bulk_price_updates(api_client: TestClient):
     )
     assert bad.status_code == 422
 
+    # Filtro por fecha de modificación de precio en GET y POST bulk
+    got_p = api_client.get(f"/api/v1/products/{pid}").json()
+    assert got_p["fecha_modificacion_precio"] is not None
+
+    past_list = api_client.get(
+        "/api/v1/products", params={"price_updated_before": "2020-01-01T00:00:00"}
+    )
+    assert past_list.status_code == 200
+    assert past_list.json()["total"] == 0
+
+    future_bulk = api_client.post(
+        "/api/v1/products/prices/bulk",
+        json={
+            "apply_to_all": True,
+            "percent": "10",
+            "price_updated_before": "2099-01-01T00:00:00",
+        },
+    )
+    assert future_bulk.status_code == 200
+    assert "1 producto(s)" in future_bulk.json()["message"]
+
 
 def test_sales_multi_item_negative_stock_and_queries(api_client: TestClient):
     p1 = api_client.post(
@@ -220,3 +241,90 @@ def test_sales_multi_item_negative_stock_and_queries(api_client: TestClient):
         json={"items": [{"product_id": 99999, "amount": 1}]},
     )
     assert missing_prod.status_code == 404
+
+
+def test_stale_and_movement_products_endpoints(api_client: TestClient):
+    p_never = api_client.post(
+        "/api/v1/products",
+        json={"nombre": "Polvo Antiguo", "codigo": "PA1", "precio": "50,00", "stock": 12},
+    ).json()
+    p_old = api_client.post(
+        "/api/v1/products",
+        json={"nombre": "Loción Vieja", "codigo": "LV1", "precio": "90,00", "stock": 4},
+    ).json()
+    p_fresh = api_client.post(
+        "/api/v1/products",
+        json={"nombre": "Paracetamol Hoy", "codigo": "PH1", "precio": "120,00", "stock": 10},
+    ).json()
+
+    assert p_never["fecha_creacion"] is not None
+
+    # Venta antigua (> 1 año atrás) y venta reciente (hoy)
+    api_client.post(
+        "/api/v1/sales",
+        json={
+            "date": "2024-01-15T10:00:00",
+            "items": [{"product_id": p_old["id_producto"], "amount": 1}],
+        },
+    )
+    api_client.post(
+        "/api/v1/sales",
+        json={
+            "date": datetime.now().isoformat(),
+            "items": [{"product_id": p_fresh["id_producto"], "amount": 5}],
+        },
+    )
+
+    # Con min_age_days=90 (default) ignora productos recién creados hoy
+    res_grace = api_client.get("/api/v1/products/stale", params={"inactive_days": 180})
+    assert res_grace.status_code == 200
+    assert res_grace.json() == []
+
+    # Con min_age_days=0 devuelve p_never y p_old
+    res = api_client.get(
+        "/api/v1/products/stale", params={"inactive_days": 180, "min_age_days": 0}
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert [item["id_producto"] for item in body] == [
+        p_never["id_producto"],
+        p_old["id_producto"],
+    ]
+    assert body[0]["ultima_venta_str"] == "Nunca vendido"
+    assert body[1]["dias_sin_venta"] >= 180
+
+    # exclude_never_sold=true -> solo p_old
+    no_never = api_client.get(
+        "/api/v1/products/stale",
+        params={"inactive_days": 180, "exclude_never_sold": True, "min_age_days": 0},
+    )
+    assert no_never.status_code == 200
+    assert [item["id_producto"] for item in no_never.json()] == [p_old["id_producto"]]
+
+    never_res = api_client.get(
+        "/api/v1/products/stale", params={"only_never_sold": True, "min_age_days": 0}
+    )
+    assert never_res.status_code == 200
+    assert [item["id_producto"] for item in never_res.json()] == [p_never["id_producto"]]
+
+    # Reporte de poco movimiento (min_age_days=0 para probar los recién creados)
+    slow_res = api_client.get(
+        "/api/v1/products/movement/slow",
+        params={"days": 90, "min_age_days": 0, "only_with_stock": True, "max_units": 2},
+    )
+    assert slow_res.status_code == 200
+    assert [item["id_producto"] for item in slow_res.json()] == [
+        p_never["id_producto"],
+        p_old["id_producto"],
+    ]
+
+    # Reporte de mucho movimiento
+    fast_res = api_client.get(
+        "/api/v1/products/movement/fast", params={"days": 30, "min_units": 1}
+    )
+    assert fast_res.status_code == 200
+    assert len(fast_res.json()) == 1
+    assert fast_res.json()[0]["id_producto"] == p_fresh["id_producto"]
+    assert fast_res.json()[0]["unidades_vendidas"] == 5
+
+

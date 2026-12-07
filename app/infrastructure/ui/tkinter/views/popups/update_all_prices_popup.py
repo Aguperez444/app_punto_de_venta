@@ -15,13 +15,13 @@ if TYPE_CHECKING:
 
 class UpdateAllPricesPopup(BaseProjectPopupWindow):
     def __init__(self, parent_window, controller: UpdateAllPricesController):
-        super().__init__(parent_window, width=560, height=255)
+        super().__init__(parent_window, width=590, height=275)
         self.controller = controller
 
         self.title("Confirmar Actualización de precios")
-        self.minsize(520, 235)
+        self.minsize(540, 245)
         self.resizable(False, False)
-        self.center_on_parent(560, 255)
+        self.center_on_parent(590, 275)
 
         self.focus_set()
         self.grab_set()
@@ -29,23 +29,45 @@ class UpdateAllPricesPopup(BaseProjectPopupWindow):
         self.content_frame = ttk.Frame(master=self, padding=(24, 20))
         self.buttons_frame = ttk.Frame(master=self.content_frame)
 
-        pct_display = (
-            parent_window.get_effective_percentage_str()
-            if hasattr(parent_window, "get_effective_percentage_str")
-            else parent_window.porcentaje_var.get()
-        )
+        if hasattr(parent_window, "get_bulk_confirmation_context"):
+            pct_display, count, filter_desc, is_filtered = (
+                parent_window.get_bulk_confirmation_context()
+            )
+        else:
+            pct_display = parent_window.porcentaje_var.get()
+            count, filter_desc, is_filtered = 0, "", False
+
+        if is_filtered:
+            title_text = (
+                f"¿Está seguro que desea aplicar un %{pct_display} a los "
+                f"{count} producto(s) del filtro actual?"
+            )
+            subtitle_text = (
+                f"Filtro activo: {filter_desc}.\n"
+                "Solo se modificarán los productos filtrados; el resto del catálogo permanecerá intacto."
+            )
+        else:
+            count_suffix = f" ({count} prod.)" if count > 0 else ""
+            title_text = (
+                f"¿Está seguro que desea aplicar un %{pct_display} a TODOS los productos{count_suffix}?"
+            )
+            subtitle_text = (
+                "No hay filtro activo: esto actualizará el precio de todos los productos activos "
+                "de la base de datos."
+            )
+
         self.label_alerta = ttk.Label(
             master=self.content_frame,
-            text=f"¿Está seguro que desea aplicar un %{pct_display} a todos los productos?",
-            font="Arial 15 bold",
-            wraplength=500,
+            text=title_text,
+            font="Arial 14 bold",
+            wraplength=530,
             justify="center",
         )
         self.sub_label_alerta = ttk.Label(
             master=self.content_frame,
-            text="Esto va a afectar a TODOS los productos, no solo a los que aparecieron buscados por nombre.",
+            text=subtitle_text,
             font="Arial 11 italic",
-            wraplength=480,
+            wraplength=520,
             justify="center",
         )
         self.button_confirm = ttk.Button(
@@ -80,4 +102,4 @@ class UpdateAllPricesPopup(BaseProjectPopupWindow):
         self.button_confirm.grid(row=0, column=1, padx=12)
         self.buttons_frame.pack(pady=(4, 6))
         self.update_idletasks()
-        self.center_on_parent(560, max(self.winfo_reqheight() + 10, 245))
+        self.center_on_parent(590, max(self.winfo_reqheight() + 14, 255))

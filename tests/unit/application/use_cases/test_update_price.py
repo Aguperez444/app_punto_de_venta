@@ -1,22 +1,28 @@
 from decimal import Decimal
 import pytest
 
+from app.application.ports.producto_repository import ProductFilter
 from app.application.use_cases.update_price import UpdatePrice
 
 
 class _FakeProductRepo:
     def __init__(self):
         self.update_all_calls = []
+        self.update_filtered_calls = []
         self.update_selected_calls = []
         self.update_to_value_calls = []
 
-    def update_all_prices(self, multiplier: Decimal):
+    def update_all_prices(self, multiplier: Decimal, updated_at=None):
         self.update_all_calls.append(multiplier)
 
-    def update_selected_product_prices(self, ids_list, multiplier: Decimal):
+    def update_filtered_prices(self, filtro: ProductFilter, multiplier: Decimal, updated_at=None):
+        self.update_filtered_calls.append((filtro, multiplier, updated_at))
+        return 3
+
+    def update_selected_product_prices(self, ids_list, multiplier: Decimal, updated_at=None):
         self.update_selected_calls.append((list(ids_list), multiplier))
 
-    def update_price_to_new_value(self, ids_list, new_price):
+    def update_price_to_new_value(self, ids_list, new_price, updated_at=None):
         # new_price is Precio
         self.update_to_value_calls.append((list(ids_list), new_price.value))
 
@@ -107,4 +113,21 @@ def test_update_to_new_value_wraps_precio():
     ids, price_value = uow.product_repo.update_to_value_calls[0]
     assert ids == [3, 4]
     assert price_value == Decimal("12.34")
+    assert uow.commits == 1
+
+
+@pytest.mark.unit
+def test_update_by_filter_calls_repo_and_commits():
+    uow = _FakeUoW()
+    uc = UpdatePrice(_factory(uow))
+    filtro = ProductFilter(only_null_price_date=True)
+
+    count = uc.update_by_filter(filtro, "15")
+
+    assert count == 3
+    assert len(uow.product_repo.update_filtered_calls) == 1
+    passed_filter, mult, ts = uow.product_repo.update_filtered_calls[0]
+    assert passed_filter == filtro
+    assert mult == Decimal("1.1500")
+    assert ts is not None
     assert uow.commits == 1

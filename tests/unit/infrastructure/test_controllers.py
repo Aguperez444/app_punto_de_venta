@@ -10,8 +10,14 @@ from app.domain.models.venta import Venta
 from app.infrastructure.ui.tkinter.controllers.actions.add_product_controller import (
     AddProductController,
 )
+from app.infrastructure.ui.tkinter.controllers.actions.deactivate_products_controller import (
+    DeactivateProductsController,
+)
 from app.infrastructure.ui.tkinter.controllers.actions.edit_product_info_controller import (
     EditProductInfoController,
+)
+from app.infrastructure.ui.tkinter.controllers.actions.product_movement_controller import (
+    ProductMovementController,
 )
 from app.infrastructure.ui.tkinter.controllers.actions.show_product_controller import (
     ShowProductController,
@@ -29,7 +35,11 @@ class _DummyView:
         self.rows = []
         self.cleaned = 0
         self.cart_updates = []
+        self.cart_lines_rendered = []
         self.sales_rows = []
+        self.stale_rows = []
+        self.slow_rows = []
+        self.fast_rows = []
         self.total_shown = None
         self.rendered = False
 
@@ -58,6 +68,9 @@ class _DummyView:
     def update_cart_summary(self, items_count, total_units, total_str):
         self.cart_updates.append((items_count, total_units, total_str))
 
+    def render_cart_items(self, lines):
+        self.cart_lines_rendered.append(list(lines))
+
     def realizar_busqueda(self):
         pass
 
@@ -66,6 +79,15 @@ class _DummyView:
 
     def mostrar_total_ventas(self, total_str):
         self.total_shown = total_str
+
+    def mostrar_recomendados(self, stale_items):
+        self.stale_rows = list(stale_items)
+
+    def mostrar_poco_movimiento(self, items):
+        self.slow_rows = list(items)
+
+    def mostrar_mucho_movimiento(self, items):
+        self.fast_rows = list(items)
 
 
 class _InMemoryRepo:
@@ -94,6 +116,46 @@ class _InMemoryRepo:
         else:
             self.products[pid].desactivar()
         return True
+
+    def set_active_bulk(self, pids, active: bool):
+        count = 0
+        for pid in pids:
+            if self.set_active(pid, active):
+                count += 1
+        return count
+
+    def get_stale_products(
+        self,
+        cutoff_date,
+        *,
+        only_never_sold=False,
+        exclude_never_sold=False,
+        min_created_before=None,
+        limit=200,
+    ):
+        return [(p, None) for p in self.products.values() if p.activo][:limit]
+
+    def get_slow_moving_products(
+        self,
+        period_start,
+        *,
+        min_created_before=None,
+        only_with_stock=True,
+        exclude_never_sold=False,
+        max_units_sold=2,
+        limit=150,
+    ):
+        return [(p, 0, 0, Decimal("0.00"), None) for p in self.products.values() if p.activo][:limit]
+
+    def get_fast_moving_products(self, period_start, *, min_units_sold=1, limit=150):
+        return [(p, 10, 3, Decimal("1000.00"), datetime(2026, 12, 1)) for p in self.products.values() if p.activo][:limit]
+
+    def update_selected_product_prices(self, ids_list, percent_multiplier, updated_at=None):
+        for pid in ids_list:
+            p = self.products[pid]
+            p._precio = Precio((p.precio.value * percent_multiplier).quantize(Decimal("0.01")))
+            if updated_at is not None:
+                p._fecha_modificacion_precio = updated_at
 
     def save_new(self, venta: Venta):
         venta.id_venta = len(self.sales) + 1
@@ -159,10 +221,24 @@ def test_show_product_controller_cart_checkout_flow():
 
     assert ctrl.cart.has_items is True
     assert view.cart_updates[-1] == (2, 3, "$450,00")
+    assert len(view.cart_lines_rendered[-1]) == 2
+    assert view.cart_lines_rendered[-1][0].producto.nombre == "Ibuprofeno"
+    assert str(view.cart_lines_rendered[-1][0].subtotal_precio) == "$200,00"
+
+    # Eliminar un ítem puntual con la cruz (remove_item_from_cart)
+    ctrl.remove_item_from_cart(p2.id_producto)
+    assert ctrl.cart.items_count == 1
+    assert view.cart_updates[-1] == (1, 2, "$200,00")
+    assert [line.producto.id_producto for line in view.cart_lines_rendered[-1]] == [1]
+
+    # Volver a añadir p2 y confirmar venta completa
+    ctrl.add_product_to_cart(p2, 1)
+    assert view.cart_updates[-1] == (2, 3, "$450,00")
 
     confirmed = ctrl.confirm_cart_sale()
     assert confirmed is True
     assert ctrl.cart.is_empty is True
+    assert view.cart_lines_rendered[-1] == []
     assert len(repo.sales) == 1
     assert repo.products[1].stock.value == -1
     assert repo.products[2].stock.value == -1
@@ -221,3 +297,121 @@ def test_sales_date_navigation_helpers():
     assert shift_date_by_months(datetime(2026, 12, 15), 1) == datetime(2027, 1, 15)
     assert shift_date_by_months(datetime(2026, 3, 31), -1) == datetime(2026, 2, 28)
     assert shift_date_by_months(datetime(2024, 3, 31), -1) == datetime(2024, 2, 29)
+
+
+@pytest.mark.unit
+def test_deactivate_products_controller_stale_and_bulk():
+    repo = _InMemoryRepo()
+    p1 = Producto(1, "Talco", "TAL", Precio(Decimal("120.00")), "", "", Stock(2))
+    p2 = Producto(2, "Peine", "PEI", Precio(Decimal("75.00")), "", "", Stock(5))
+    repo.products = {1: p1, 2: p2}
+
+    view = _DummyView()
+    ctrl = DeactivateProductsController(view, uow_factory_param=lambda: _InMemoryUoW(repo))
+
+    ctrl.load_stale_products(inactive_days=180)
+    assert len(view.stale_rows) == 2
+    assert view.stale_rows[0].ultima_venta_str == "Nunca vendido"
+
+    # Selección vacía -> muestra error
+    assert ctrl.deactivate_products([]) == 0
+    assert len(view.errors) == 1
+
+    # Baja masiva y reactivación masiva
+    assert ctrl.deactivate_products([1, 2]) == 2
+    assert p1.activo is False and p2.activo is False
+
+    assert ctrl.restore_products([1]) == 1
+    assert p1.activo is True and p2.activo is False
+
+
+@pytest.mark.unit
+def test_custom_themes_registry_and_ttkcreator_import(tmp_path):
+    from app.infrastructure.ui.tkinter.themes import (
+        BUILTIN_CUSTOM_THEMES,
+        export_template_themes_file,
+        get_toggle_pair,
+        is_dark_theme,
+        load_user_themes_from_file,
+        parse_ttkcreator_file,
+        save_user_themes_to_file,
+    )
+
+    assert "journal_1" in BUILTIN_CUSTOM_THEMES
+    assert "darkly_1" in BUILTIN_CUSTOM_THEMES
+    assert "farma_claro" in BUILTIN_CUSTOM_THEMES
+    assert "farma_oscuro" in BUILTIN_CUSTOM_THEMES
+    assert is_dark_theme("darkly_1") is True
+    assert is_dark_theme("journal_1") is False
+    assert is_dark_theme("farma_oscuro") is True
+    assert is_dark_theme("farma_claro") is False
+    assert get_toggle_pair("journal_1") == "darkly_1"
+    assert get_toggle_pair("darkly_1") == "journal_1"
+    assert get_toggle_pair("farma_claro") == "farma_oscuro"
+    assert get_toggle_pair("farma_oscuro") == "farma_claro"
+    assert get_toggle_pair("journal") == "darkly_1"
+    assert get_toggle_pair("darkly") == "journal_1"
+
+    # Plantilla JSON editable
+    template_path = export_template_themes_file(tmp_path)
+    loaded = load_user_themes_from_file(template_path)
+    assert "farma_claro" in loaded and "farma_oscuro" in loaded
+
+    # Importar formato `user.py` de ttkcreator
+    user_py = tmp_path / "user.py"
+    user_py.write_text(
+        'USER_THEMES = {"mi_farmacia": {"type": "dark", "colors": {"primary": "#11aa88", "bg": "#111827"}}}',
+        encoding="utf-8",
+    )
+    parsed_user = parse_ttkcreator_file(user_py)
+    assert "mi_farmacia" in parsed_user
+    assert parsed_user["mi_farmacia"]["type"] == "dark"
+    assert parsed_user["mi_farmacia"]["colors"]["primary"] == "#11aa88"
+
+    # Importar formato `*_theme.py` (ThemeDefinition) de ttkcreator
+    theme_py = tmp_path / "botica_theme.py"
+    theme_py.write_text(
+        'from ttkbootstrap.style import ThemeDefinition\n'
+        'theme = ThemeDefinition(name="botica", themetype="light", colors={"primary": "#008080"})\n',
+        encoding="utf-8",
+    )
+    parsed_def = parse_ttkcreator_file(theme_py)
+    assert "botica" in parsed_def
+    assert parsed_def["botica"]["type"] == "light"
+    assert parsed_def["botica"]["colors"]["primary"] == "#008080"
+
+    saved_path = save_user_themes_to_file(template_path, parsed_def)
+    reloaded = load_user_themes_from_file(saved_path)
+    assert "botica" in reloaded and "farma_claro" in reloaded
+
+
+@pytest.mark.unit
+def test_product_movement_controller_reports_adjustments_and_csv(tmp_path):
+    repo = _InMemoryRepo()
+    p1 = Producto(1, "Protector Solar", "PRO", Precio(Decimal("1000.00")), "", "", Stock(20))
+    repo.products = {1: p1}
+
+    view = _DummyView()
+    ctrl = ProductMovementController(view, uow_factory_param=lambda: _InMemoryUoW(repo))
+
+    ctrl.load_slow_moving(period_days=90)
+    assert len(view.slow_rows) == 1
+    assert "descuento" in view.slow_rows[0].sugerencia.lower()
+
+    ctrl.load_fast_moving(period_days=30)
+    assert len(view.fast_rows) == 1
+    assert view.fast_rows[0].unidades_vendidas == 10
+
+    # Descuento de -15% y luego aumento de +10%
+    assert ctrl.apply_percentage_adjustment([1], "-15") is True
+    assert p1.precio.value == Decimal("850.00")
+
+    assert ctrl.apply_percentage_adjustment([1], "10") is True
+    assert p1.precio.value == Decimal("935.00")
+
+    csv_out = tmp_path / "movimiento.csv"
+    assert ctrl.export_items_to_csv(ctrl.current_slow_items, str(csv_out)) is True
+    assert csv_out.exists()
+    assert "Protector Solar" in csv_out.read_text(encoding="utf-8-sig")
+
+

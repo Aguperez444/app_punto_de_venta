@@ -24,9 +24,12 @@ def create_product(
     detalle="",
     cod_barras="",
     stock="5",
+    fecha_creacion=None,
 ):
     add_uc = AddProduct(uow_factory)
-    return add_uc.execute(nombre, codigo, precio, detalle, cod_barras, stock)
+    return add_uc.execute(
+        nombre, codigo, precio, detalle, cod_barras, stock, fecha_creacion=fecha_creacion
+    )
 
 
 def test_add_and_query_product_integration(uow_factory_integration):
@@ -242,3 +245,293 @@ def test_query_products_tolerates_legacy_rows_with_blank_nombre_or_codigo(sessio
     assert len(all_products) == 1
     assert all_products[0].nombre == ""
     assert all_products[0].codigo == ""
+
+
+def test_stale_products_query_and_bulk_soft_delete_integration(
+    session_factory, uow_factory_integration
+):
+    from app.infrastructure.database.sqlalchemy.models.producto_orm import ProductoORM
+
+    ref_date = datetime(2026, 12, 1, 12, 0, 0)
+    old_created = ref_date - timedelta(days=300)
+    recent_created = ref_date - timedelta(days=20)
+
+    p_recent_sale = create_product(
+        uow_factory_integration,
+        nombre="Reciente",
+        codigo="REC",
+        stock="10",
+        fecha_creacion=old_created,
+    )
+    p_old_sale = create_product(
+        uow_factory_integration,
+        nombre="Antiguo",
+        codigo="ANT",
+        stock="4",
+        fecha_creacion=old_created,
+    )
+    p_never_old = create_product(
+        uow_factory_integration,
+        nombre="Sin Ventas Viejo",
+        codigo="SNV",
+        stock="2",
+        fecha_creacion=old_created,
+    )
+    # Producto cargado hace apenas 20 días -> NO debe sugerirse para dar de baja
+    p_brand_new = create_product(
+        uow_factory_integration,
+        nombre="Nuevo Recien Cargado",
+        codigo="NEW",
+        stock="15",
+        fecha_creacion=recent_created,
+    )
+    p_archived = create_product(
+        uow_factory_integration,
+        nombre="Archivado",
+        codigo="ARC",
+        stock="1",
+        fecha_creacion=old_created,
+    )
+
+    # Producto legacy sin fecha_creacion (NULL) -> retrocompatible, elegible para sugerencia
+    with session_factory() as session:
+        legacy_orm = ProductoORM(
+            nombre="Legacy Sin Fecha",
+            codigo="LEG",
+            precio=Decimal("50.00"),
+            stock=0,
+            activo=True,
+            fecha_creacion=None,
+        )
+        session.add(legacy_orm)
+        session.commit()
+        legacy_id = legacy_orm.id
+
+    assert p_brand_new.fecha_creacion == recent_created
+
+    rs = RegisterSale(uow_factory_integration)
+    rs.execute_cart([SaleItemInput(p_recent_sale.id_producto, 1)], date=ref_date - timedelta(days=5))
+    rs.execute_cart([SaleItemInput(p_old_sale.id_producto, 1)], date=ref_date - timedelta(days=250))
+
+    del_uc = DeleteProduct(uow_factory_integration)
+    del_uc.execute(p_archived.id_producto)
+
+    qp = QueryProducts(uow_factory_integration)
+    stale = qp.get_stale_products(inactive_days=180, min_age_days=90, reference_date=ref_date)
+
+    # Primero nunca vendidos (legacy + viejo), luego venta más antigua; excluye recién cargado, venta reciente y archivado
+    assert [item.id_producto for item in stale] == [
+        legacy_id,
+        p_never_old.id_producto,
+        p_old_sale.id_producto,
+    ]
+    assert stale[0].ultima_venta is None
+    assert stale[0].ultima_venta_str == "Nunca vendido"
+    assert stale[2].dias_sin_venta == 250
+    assert "hace 250 días" in stale[2].ultima_venta_str
+
+    # Con exclude_never_sold=True -> oculta todos los nunca vendidos (solo queda p_old_sale)
+    stale_no_never = qp.get_stale_products(
+        inactive_days=180, exclude_never_sold=True, min_age_days=90, reference_date=ref_date
+    )
+    assert [item.id_producto for item in stale_no_never] == [p_old_sale.id_producto]
+
+    never_only = qp.get_stale_products(
+        only_never_sold=True, min_age_days=90, reference_date=ref_date
+    )
+    assert [item.id_producto for item in never_only] == [legacy_id, p_never_old.id_producto]
+
+    # Baja masiva en bloque
+    affected = del_uc.execute_bulk([legacy_id, p_never_old.id_producto, p_old_sale.id_producto])
+    assert affected == 3
+    assert qp.get_stale_products(inactive_days=180, min_age_days=90, reference_date=ref_date) == []
+
+    # Reactivación masiva
+    restored = RestoreProduct(uow_factory_integration).execute_bulk([p_old_sale.id_producto])
+    assert restored == 1
+    assert qp.get_by_id(p_old_sale.id_producto).activo is True
+
+
+def test_slow_and_fast_moving_products_integration(uow_factory_integration):
+    ref_date = datetime(2026, 12, 1, 12, 0, 0)
+    old_created = ref_date - timedelta(days=200)
+    recent_created = ref_date - timedelta(days=15)
+
+    p_hot = create_product(
+        uow_factory_integration,
+        nombre="Estrella Alta Demanda",
+        codigo="HOT",
+        precio="200,00",
+        stock="3",
+        fecha_creacion=old_created,
+    )
+    p_mid = create_product(
+        uow_factory_integration,
+        nombre="Venta Media",
+        codigo="MID",
+        precio="100,00",
+        stock="12",
+        fecha_creacion=old_created,
+    )
+    p_slow_stuck = create_product(
+        uow_factory_integration,
+        nombre="Clavo Con Stock",
+        codigo="SLW",
+        precio="300,00",
+        stock="25",
+        fecha_creacion=old_created,
+    )
+    p_slow_no_stock = create_product(
+        uow_factory_integration,
+        nombre="Sin Stock Sin Venta",
+        codigo="SNS",
+        precio="150,00",
+        stock="0",
+        fecha_creacion=old_created,
+    )
+    # Producto nuevo (< 90 días) -> no debe aparecer en poco movimiento
+    create_product(
+        uow_factory_integration,
+        nombre="Recien Ingresado",
+        codigo="NEW2",
+        precio="500,00",
+        stock="30",
+        fecha_creacion=recent_created,
+    )
+
+    rs = RegisterSale(uow_factory_integration)
+    # p_hot vende 10 unidades (stock queda en -7 -> crítico)
+    rs.execute_cart([SaleItemInput(p_hot.id_producto, 6)], date=ref_date - timedelta(days=3))
+    rs.execute_cart([SaleItemInput(p_hot.id_producto, 4)], date=ref_date - timedelta(days=1))
+    # p_mid vende 4 unidades
+    rs.execute_cart([SaleItemInput(p_mid.id_producto, 4)], date=ref_date - timedelta(days=10))
+    # p_slow_stuck tuvo 1 sola venta vieja (hace 120 días)
+    rs.execute_cart([SaleItemInput(p_slow_stuck.id_producto, 1)], date=ref_date - timedelta(days=120))
+
+    qp = QueryProducts(uow_factory_integration)
+
+    # Poco movimiento (90 días, solo con stock > 0, máx 2 unidades, edad >= 90 días)
+    slow = qp.get_slow_moving_products(
+        period_days=90,
+        min_age_days=90,
+        only_with_stock=True,
+        max_units_sold=2,
+        reference_date=ref_date,
+    )
+    assert [item.id_producto for item in slow] == [p_slow_stuck.id_producto]
+    assert slow[0].unidades_vendidas == 0
+    assert slow[0].stock == 24
+    assert "descuento" in slow[0].sugerencia.lower()
+
+    # Incluyendo productos sin stock también aparece p_slow_no_stock
+    slow_all = qp.get_slow_moving_products(
+        period_days=90,
+        min_age_days=90,
+        only_with_stock=False,
+        max_units_sold=2,
+        reference_date=ref_date,
+    )
+    assert {item.id_producto for item in slow_all} == {
+        p_slow_stuck.id_producto,
+        p_slow_no_stock.id_producto,
+    }
+
+    # Mucho movimiento (30 días)
+    fast = qp.get_fast_moving_products(period_days=30, min_units_sold=1, reference_date=ref_date)
+    assert [item.id_producto for item in fast] == [p_hot.id_producto, p_mid.id_producto]
+    assert fast[0].unidades_vendidas == 10
+    assert fast[0].cantidad_ventas == 2
+    assert fast[0].ingresos == Decimal("2000.00")
+    assert "agotado/negativo" in fast[0].sugerencia.lower()
+    assert fast[1].unidades_vendidas == 4
+
+
+def test_price_modification_date_tracking_and_filtered_bulk_update_integration(
+    session_factory, uow_factory_integration
+):
+    from app.infrastructure.database.sqlalchemy.models.producto_orm import ProductoORM
+
+    old_dt = datetime(2026, 6, 1, 10, 0, 0)
+    recent_dt = datetime(2026, 11, 25, 10, 0, 0)
+    cutoff_dt = datetime(2026, 10, 1, 0, 0, 0)
+    update_ts = datetime(2026, 12, 23, 9, 45, 0)
+
+    # Producto nuevo -> fecha_modificacion_precio == fecha_creacion
+    p_recent = create_product(
+        uow_factory_integration,
+        nombre="Reciente",
+        codigo="REC",
+        precio="100,00",
+        stock="10",
+        fecha_creacion=recent_dt,
+    )
+    assert p_recent.fecha_creacion == recent_dt
+    assert p_recent.fecha_modificacion_precio == recent_dt
+
+    p_old = create_product(
+        uow_factory_integration,
+        nombre="Precio Viejo",
+        codigo="OLD",
+        precio="200,00",
+        stock="5",
+        fecha_creacion=old_dt,
+    )
+
+    # Producto legacy sin fecha de modificación de precio (NULL)
+    with session_factory() as session:
+        legacy = ProductoORM(
+            nombre="Legacy Sin Fecha Precio",
+            codigo="LEG",
+            precio=Decimal("300.00"),
+            stock=2,
+            activo=True,
+            fecha_creacion=None,
+            fecha_modificacion_precio=None,
+        )
+        session.add(legacy)
+        session.commit()
+        legacy_id = legacy.id
+
+    qp = QueryProducts(uow_factory_integration)
+
+    # Editar solo el nombre/stock sin cambiar el precio NO debe alterar fecha_modificacion_precio
+    epi = EditProductInfo(uow_factory_integration)
+    epi.execute(p_old.id_producto, "Precio Viejo Editado", "OLD", "200,00", "8", "Det", "")
+    assert qp.get_by_id(p_old.id_producto).fecha_modificacion_precio == old_dt
+
+    # Filtro por fecha anterior al 01/10/2026 (incluyendo NULL -> legacy + old; excluye recent)
+    filtro_con_null = ProductFilter(
+        price_updated_before=cutoff_dt, include_null_price_date=True
+    )
+    assert {p.id_producto for p in qp.list_products(filtro_con_null)} == {
+        p_old.id_producto,
+        legacy_id,
+    }
+
+    # Sin incluir NULL -> solo p_old
+    filtro_sin_null = ProductFilter(
+        price_updated_before=cutoff_dt, include_null_price_date=False
+    )
+    assert [p.id_producto for p in qp.list_products(filtro_sin_null)] == [p_old.id_producto]
+
+    # Solo NULL -> solo legacy
+    filtro_only_null = ProductFilter(only_null_price_date=True)
+    assert [p.id_producto for p in qp.list_products(filtro_only_null)] == [legacy_id]
+
+    # Aumento en bulk SOLO a los filtrados (old + legacy +10%); p_recent debe quedar intacto en $100
+    up = UpdatePrice(uow_factory_integration)
+    affected = up.update_by_filter(filtro_con_null, percent="10", updated_at=update_ts)
+    assert affected == 2
+
+    assert qp.get_by_id(p_old.id_producto).precio.value == Decimal("220.00")
+    assert qp.get_by_id(p_old.id_producto).fecha_modificacion_precio == update_ts
+    assert qp.get_by_id(legacy_id).precio.value == Decimal("330.00")
+    assert qp.get_by_id(legacy_id).fecha_modificacion_precio == update_ts
+    assert qp.get_by_id(p_recent.id_producto).precio.value == Decimal("100.00")
+    assert qp.get_by_id(p_recent.id_producto).fecha_modificacion_precio == recent_dt
+
+    # Volver a aplicar el mismo filtro ahora devuelve vacío porque ya quedaron actualizados hoy
+    assert qp.list_products(filtro_con_null) == []
+
+
+
