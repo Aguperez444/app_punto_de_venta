@@ -5,6 +5,11 @@ import tkinter as tk
 import ttkbootstrap as ttk
 
 from app.domain.custom_errors import DomainValidationError
+from app.infrastructure.database.legacy_importer import (
+    get_target_db_counts,
+    import_sqlite_to_target,
+    inspect_sqlite_source,
+)
 from app.infrastructure.database.sqlalchemy.engine_factory import test_db_connection
 from app.infrastructure.ui.tkinter.themes import (
     export_template_themes_file,
@@ -18,6 +23,7 @@ from app.infrastructure.ui.tkinter.themes import (
 )
 from app.infrastructure.ui.tkinter.views.abstract.base_window_abstract_class import (
     BaseProjectPopupWindow,
+    _run_password_flow,
 )
 from app.infrastructure.ui.tkinter.views.windows.find_bdd_window import run_alembic_upgrade
 
@@ -117,7 +123,32 @@ class SettingsPopup(BaseProjectPopupWindow):
 
         ttk.Label(
             db_tab, textvariable=self.db_status_var, font="Arial 10 italic", wraplength=760
-        ).pack(pady=8)
+        ).pack(pady=6)
+
+        # Sección: Importar BDD Legacy (SQLite .db -> PostgreSQL / SQLite destino)
+        ttk.Separator(db_tab, orient="horizontal").pack(fill="x", pady=(8, 10))
+        legacy_frame = ttk.Labelframe(
+            db_tab,
+            text=" Migración desde base de datos anterior (SQLite .db) ",
+            padding=12,
+        )
+        legacy_frame.pack(fill="x", pady=(0, 6))
+        ttk.Label(
+            legacy_frame,
+            text=(
+                "Importa todos los productos (incluyendo stock negativo) y el historial de ventas "
+                "desde un archivo SQLite anterior (ej. productos_2027.db) hacia la URL configurada arriba."
+            ),
+            font="Arial 9 italic",
+            wraplength=740,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 8))
+        ttk.Button(
+            legacy_frame,
+            text="Importar desde archivo .db (legacy)...",
+            bootstyle="primary",
+            command=self._start_legacy_import,
+        ).pack(anchor="w")
 
         # --- Tab Seguridad / Contraseña ---
         sec_tab = ttk.Frame(notebook, padding=16)
@@ -296,6 +327,113 @@ class SettingsPopup(BaseProjectPopupWindow):
             self.config.set_new_bbd_route_in_config(url)
         self.db_status_var.set("URL guardada y conexión recargada.")
         messagebox.showinfo("Guardado", "Conexión actualizada correctamente.", parent=self)
+
+    def _start_legacy_import(self) -> None:
+        if self.auth_service.is_password_configured():
+            _run_password_flow(self, self.auth_service, self._run_legacy_import_wizard)
+        else:
+            self._run_legacy_import_wizard()
+
+    def _run_legacy_import_wizard(self) -> None:
+        target_url = self.db_url_var.get().strip()
+        if not target_url:
+            messagebox.showerror(
+                "Error",
+                "Primero ingrese y pruebe la URL de conexión de la base de datos destino (PostgreSQL).",
+                parent=self,
+            )
+            return
+
+        selected_file = filedialog.askopenfilename(
+            parent=self,
+            title="Seleccionar base de datos SQLite anterior (ej. productos_2027.db)",
+            filetypes=[("SQLite DB", "*.db *.sqlite *.sqlite3"), ("Todos los archivos", "*.*")],
+        )
+        if not selected_file:
+            return
+
+        try:
+            self.db_status_var.set("Analizando archivo SQLite origen y conexión destino...")
+            self.update_idletasks()
+            info = inspect_sqlite_source(selected_file)
+            ok_conn, conn_msg = test_db_connection(target_url)
+            if not ok_conn:
+                self.db_status_var.set(f"Error de conexión destino: {conn_msg}")
+                messagebox.showerror("Error de conexión destino", conn_msg, parent=self)
+                return
+            existing_prods, existing_ventas = get_target_db_counts(target_url)
+        except Exception as exc:
+            self.db_status_var.set(f"Error al analizar origen/destino: {exc}")
+            messagebox.showerror("Error al preparar importación", str(exc), parent=self)
+            return
+
+        schema_label = (
+            "SQLite Legacy v1 (Productos + Ventas simples)"
+            if info.schema_type == "legacy_v1"
+            else "SQLite v2 (Productos + Ventas + Detalle_venta)"
+        )
+        warnings_block = (
+            ("\n\nNotas:\n- " + "\n- ".join(info.warnings)) if info.warnings else ""
+        )
+
+        replace_existing = False
+        if existing_prods > 0 or existing_ventas > 0:
+            confirm = messagebox.askyesno(
+                "Destino con datos existentes — Confirmar reemplazo",
+                f"Archivo origen: {selected_file}\n"
+                f"Formato: {schema_label}\n"
+                f"A importar: {info.productos_count} productos y {info.ventas_count} ventas."
+                f"{warnings_block}\n\n"
+                f"ATENCIÓN: La base de datos destino YA contiene {existing_prods} producto(s) "
+                f"y {existing_ventas} venta(s).\n\n"
+                "¿Desea REEMPLAZAR todos los datos del destino con el archivo seleccionado?\n"
+                "(La operación es atómica: si ocurre algún error no se pierden datos.)",
+                parent=self,
+            )
+            if not confirm:
+                self.db_status_var.set("Importación cancelada por el usuario.")
+                return
+            replace_existing = True
+        else:
+            confirm = messagebox.askyesno(
+                "Confirmar importación de datos",
+                f"Archivo origen: {selected_file}\n"
+                f"Formato: {schema_label}\n"
+                f"A importar: {info.productos_count} productos y {info.ventas_count} ventas."
+                f"{warnings_block}\n\n"
+                "La base de datos destino está vacía. ¿Desea iniciar la importación ahora?",
+                parent=self,
+            )
+            if not confirm:
+                self.db_status_var.set("Importación cancelada por el usuario.")
+                return
+
+        try:
+            self.db_status_var.set("Importando productos y ventas... por favor aguarde.")
+            self.update_idletasks()
+            result = import_sqlite_to_target(
+                selected_file,
+                target_url,
+                replace_existing=replace_existing,
+            )
+            if self.container is not None:
+                self.container.reload_database(target_url)
+            else:
+                self.config.set_new_bbd_route_in_config(target_url)
+            summary = (
+                f"Importación completada: {result.productos_imported} productos, "
+                f"{result.ventas_imported} ventas y {result.detalles_imported} detalles."
+            )
+            self.db_status_var.set(summary)
+            messagebox.showinfo(
+                "Importación exitosa",
+                f"{summary}\n\n"
+                "Las secuencias de PostgreSQL fueron sincronizadas y la conexión fue recargada.",
+                parent=self,
+            )
+        except Exception as exc:
+            self.db_status_var.set(f"Error durante la importación: {exc}")
+            messagebox.showerror("Error durante la importación", str(exc), parent=self)
 
     def _save_password(self):
         new_pwd = self.new_pwd_var.get()
