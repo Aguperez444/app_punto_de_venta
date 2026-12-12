@@ -180,7 +180,28 @@ Cuando desarrolles el frontend en Next.js y lo hostees en la misma PC Principal 
 
 ---
 
-## Paso 6 — Restaurar un Backup y Solución de Problemas Frecuentes
+## Paso 6 — Importar datos desde la base SQLite anterior (`productos_2027.db`)
+
+Si ya venías usando la versión anterior con SQLite (por ejemplo `productos_2027.db`), podés migrar todos los productos (incluso los de stock negativo) y el historial completo de ventas a PostgreSQL de cualquiera de estas dos formas:
+
+### Opción A — Desde la app de escritorio (1 clic, recomendada)
+1. En la **PC Principal** (o cualquier PC conectada a PostgreSQL), abrí `APP_FARMACIA`.
+2. Entrá a **Configuración → Base de Datos** y verificá que la URL de PostgreSQL esté cargada (*Probar conexión* OK).
+3. Tocá **"Importar desde archivo .db (legacy)..."**, ingresá la contraseña administrativa (si ya configuraste una) y elegí el archivo `productos_2027.db`.
+4. Revisá el resumen de productos y ventas detectados y confirmá. La app aplica las migraciones pendientes, importa todo dentro de una única transacción atómica y sincroniza automáticamente las secuencias `SERIAL` de PostgreSQL.
+
+### Opción B — Desde consola / PowerShell (CLI)
+```powershell
+# 1) Simulación sin escribir cambios (dry-run)
+python scripts/import_legacy_sqlite.py productos_2027.db --target "postgresql+psycopg://farmacia:TU_CLAVE@127.0.0.1:5432/farmacia" --dry-run
+
+# 2) Importación real (agregá --replace si la BDD destino ya tenía datos de prueba)
+python scripts/import_legacy_sqlite.py productos_2027.db --target "postgresql+psycopg://farmacia:TU_CLAVE@127.0.0.1:5432/farmacia" --replace
+```
+
+---
+
+## Paso 7 — Restaurar un Backup y Solución de Problemas Frecuentes
 
 ### Restaurar un backup `.dump` en la PC Principal
 ```powershell
