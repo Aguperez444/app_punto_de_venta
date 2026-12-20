@@ -39,12 +39,26 @@ class StockAdjustRequest(BaseModel):
     quantity: int = Field(..., description="Cantidad entera a sumar, restar o fijar")
 
 
+class BulkStockAdjustRequest(BaseModel):
+    product_ids: list[int] = Field(..., min_length=1)
+    mode: Literal["add", "subtract", "set"] = "add"
+    quantity: int = Field(..., description="Cantidad entera a sumar, restar o fijar")
+
+
+class BulkProductIdsRequest(BaseModel):
+    product_ids: list[int] = Field(..., min_length=1)
+
+
 class BulkPriceUpdateRequest(BaseModel):
     product_ids: list[int] | None = Field(
         default=None,
         description="IDs de productos a actualizar; si es null y apply_to_all=True actualiza todos los activos",
     )
     apply_to_all: bool = False
+    search: str | None = Field(
+        default=None,
+        description="Filtro de texto opcional al aplicar aumento masivo sobre el filtro actual",
+    )
     percent: str | Decimal | None = Field(
         default=None,
         description="Porcentaje a aplicar (ej: '12.5' o '-10', debe ser > -100)",
@@ -200,3 +214,26 @@ class SaleCreatedResponse(BaseModel):
 
 class MessageResponse(BaseModel):
     message: str
+
+
+class BulkAffectedResponse(BaseModel):
+    affected: int
+    message: str
+
+
+class AuthStatusResponse(BaseModel):
+    configured: bool
+
+
+class AdminPasswordVerifyRequest(BaseModel):
+    password: str
+
+
+class AdminPasswordVerifyResponse(BaseModel):
+    valid: bool
+    configured: bool
+
+
+class AdminPasswordChangeRequest(BaseModel):
+    current_password: str | None = None
+    new_password: str = Field(..., min_length=4)

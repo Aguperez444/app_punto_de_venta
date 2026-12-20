@@ -4,6 +4,7 @@ from datetime import datetime
 import pytest
 from fastapi.testclient import TestClient
 
+from app.infrastructure.config.auth_service import AuthService
 from app.infrastructure.config.config_files_persistance import ConfigFilesPersistence
 from app.infrastructure.di.container import AppContainer
 from app.infrastructure.ui.fastapi.dependencies import get_uow_factory
@@ -15,7 +16,10 @@ pytestmark = pytest.mark.integration
 @pytest.fixture()
 def api_client(uow_factory_integration, tmp_path, monkeypatch):
     monkeypatch.delenv("API_KEY", raising=False)
-    container = AppContainer(config=ConfigFilesPersistence(base_dir=tmp_path))
+    container = AppContainer(
+        config=ConfigFilesPersistence(base_dir=tmp_path),
+        auth_service=AuthService(credentials_path=tmp_path / "auth.json"),
+    )
     app = create_app(container=container, run_migrations=False)
     app.dependency_overrides[get_uow_factory] = lambda: uow_factory_integration
     with TestClient(app) as client:
@@ -326,5 +330,64 @@ def test_stale_and_movement_products_endpoints(api_client: TestClient):
     assert len(fast_res.json()) == 1
     assert fast_res.json()[0]["id_producto"] == p_fresh["id_producto"]
     assert fast_res.json()[0]["unidades_vendidas"] == 5
+
+
+def test_admin_auth_and_bulk_operations_endpoints(api_client: TestClient):
+    # Auth status -> no configurada inicialmente
+    st = api_client.get("/api/v1/auth/status")
+    assert st.status_code == 200
+    assert st.json()["configured"] is False
+
+    # Configurar contraseña inicial
+    setup = api_client.post("/api/v1/auth/change", json={"new_password": "farma2026"})
+    assert setup.status_code == 200
+    assert api_client.get("/api/v1/auth/status").json()["configured"] is True
+
+    # Verificar correcta e incorrecta
+    assert api_client.post("/api/v1/auth/verify", json={"password": "mal"}).json()["valid"] is False
+    assert api_client.post("/api/v1/auth/verify", json={"password": "farma2026"}).json()["valid"] is True
+
+    # Cambiar contraseña
+    ch = api_client.post(
+        "/api/v1/auth/change",
+        json={"current_password": "farma2026", "new_password": "nuevaClave99"},
+    )
+    assert ch.status_code == 200
+    assert api_client.post("/api/v1/auth/verify", json={"password": "nuevaClave99"}).json()["valid"] is True
+
+    # Operaciones bulk de stock, baja y reactivación
+    p1 = api_client.post(
+        "/api/v1/products",
+        json={"nombre": "Crema A", "codigo": "CA1", "precio": "100,00", "stock": 5},
+    ).json()
+    p2 = api_client.post(
+        "/api/v1/products",
+        json={"nombre": "Crema B", "codigo": "CB1", "precio": "200,00", "stock": 2},
+    ).json()
+
+    bs = api_client.post(
+        "/api/v1/products/stock/bulk",
+        json={"product_ids": [p1["id_producto"], p2["id_producto"]], "mode": "subtract", "quantity": 4},
+    )
+    assert bs.status_code == 200
+    assert bs.json()["affected"] == 2
+    assert api_client.get(f"/api/v1/products/{p2['id_producto']}").json()["stock"] == -2
+
+    bd = api_client.post(
+        "/api/v1/products/deactivate/bulk",
+        json={"product_ids": [p1["id_producto"], p2["id_producto"]]},
+    )
+    assert bd.status_code == 200
+    assert bd.json()["affected"] == 2
+    assert api_client.get("/api/v1/products").json()["total"] == 0
+
+    br = api_client.post(
+        "/api/v1/products/restore/bulk",
+        json={"product_ids": [p1["id_producto"]]},
+    )
+    assert br.status_code == 200
+    assert br.json()["affected"] == 1
+    assert api_client.get("/api/v1/products").json()["total"] == 1
+
 
 

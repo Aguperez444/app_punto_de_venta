@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from app.domain.custom_errors import DomainValidationError, NotFoundProductError
 from app.infrastructure.di.container import AppContainer
-from app.infrastructure.ui.fastapi.routers import health, products, sales
+from app.infrastructure.ui.fastapi.routers import auth, health, products, sales
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +79,7 @@ def create_app(container: AppContainer | None = None, *, run_migrations: bool = 
         )
 
     app.include_router(health.router)
+    app.include_router(auth.router)
     app.include_router(products.router)
     app.include_router(sales.router)
 

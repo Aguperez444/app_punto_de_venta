@@ -15,7 +15,10 @@ from app.application.use_cases.update_price import UpdatePrice
 from app.domain.custom_errors import NotFoundProductError
 from app.infrastructure.ui.fastapi.dependencies import get_uow_factory
 from app.infrastructure.ui.fastapi.schemas import (
+    BulkAffectedResponse,
     BulkPriceUpdateRequest,
+    BulkProductIdsRequest,
+    BulkStockAdjustRequest,
     MessageResponse,
     ProductCreateRequest,
     ProductListResponse,
@@ -255,9 +258,19 @@ def update_prices_bulk(
             detail="Debe especificar 'percent' o 'new_price'.",
         )
 
-    if payload.apply_to_all or payload.price_updated_before is not None or payload.only_null_price_date:
-        if payload.price_updated_before is not None or payload.only_null_price_date:
+    if (
+        payload.apply_to_all
+        or payload.price_updated_before is not None
+        or payload.only_null_price_date
+        or (payload.search and payload.search.strip())
+    ):
+        if (
+            payload.price_updated_before is not None
+            or payload.only_null_price_date
+            or (payload.search and payload.search.strip())
+        ):
             filtro = ProductFilter(
+                search=payload.search.strip() if payload.search else None,
                 price_updated_before=payload.price_updated_before,
                 include_null_price_date=payload.include_null_price_date,
                 only_null_price_date=payload.only_null_price_date,
@@ -277,3 +290,50 @@ def update_prices_bulk(
 
     uc.update_selected(payload.product_ids, str(payload.percent))
     return MessageResponse(message="Precios de los productos seleccionados actualizados correctamente.")
+
+
+@router.post("/stock/bulk", response_model=BulkAffectedResponse)
+def adjust_stock_bulk(
+    payload: BulkStockAdjustRequest,
+    uow_factory: UowFactory = Depends(get_uow_factory),
+) -> BulkAffectedResponse:
+    uc = EditStock(uow_factory)
+    if payload.mode == "add":
+        if payload.quantity <= 0:
+            raise ValueError("La cantidad a sumar debe ser positiva.")
+        uc.add_stock_to_multiple_products(payload.product_ids, payload.quantity)
+    elif payload.mode == "subtract":
+        if payload.quantity <= 0:
+            raise ValueError("La cantidad a restar debe ser positiva.")
+        uc.add_stock_to_multiple_products(payload.product_ids, -payload.quantity)
+    else:
+        uc.set_stock_bulk(payload.product_ids, payload.quantity)
+    count = len(payload.product_ids)
+    return BulkAffectedResponse(
+        affected=count,
+        message=f"Stock actualizado correctamente en {count} producto(s).",
+    )
+
+
+@router.post("/deactivate/bulk", response_model=BulkAffectedResponse)
+def deactivate_products_bulk(
+    payload: BulkProductIdsRequest,
+    uow_factory: UowFactory = Depends(get_uow_factory),
+) -> BulkAffectedResponse:
+    affected = DeleteProduct(uow_factory).execute_bulk(payload.product_ids)
+    return BulkAffectedResponse(
+        affected=affected,
+        message=f"{affected} producto(s) dado(s) de baja correctamente.",
+    )
+
+
+@router.post("/restore/bulk", response_model=BulkAffectedResponse)
+def restore_products_bulk(
+    payload: BulkProductIdsRequest,
+    uow_factory: UowFactory = Depends(get_uow_factory),
+) -> BulkAffectedResponse:
+    affected = RestoreProduct(uow_factory).execute_bulk(payload.product_ids)
+    return BulkAffectedResponse(
+        affected=affected,
+        message=f"{affected} producto(s) reactivado(s) correctamente.",
+    )

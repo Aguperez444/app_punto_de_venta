@@ -1,3 +1,3 @@
-from app.infrastructure.ui.fastapi.routers import health, products, sales
+from app.infrastructure.ui.fastapi.routers import auth, health, products, sales
 
-__all__ = ["health", "products", "sales"]
+__all__ = ["auth", "health", "products", "sales"]
