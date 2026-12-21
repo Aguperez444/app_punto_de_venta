@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="APP Farmacia POS Icon">
+  <defs>
+    <!-- Fondo principal: degradado verde azulado moderno (paleta farma_claro / farma_oscuro) -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="48%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#0f5f59"/>
+    </linearGradient>
+
+    <!-- Brillo suave superior izquierdo -->
+    <radialGradient id="topGlow" cx="28%" cy="22%" r="65%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Cruz blanca uniforme en coordenadas globales (sin costura entre brazos) -->
+    <linearGradient id="crossGrad" gradientUnits="userSpaceOnUse" x1="230" y1="92" x2="230" y2="368">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e6fffa"/>
+    </linearGradient>
+
+    <!-- Insignia POS oscura (pizarra moderna) -->
+    <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+
+    <!-- Símbolo $ en tono dorado cálido para contraste inmediato de Punto de Venta -->
+    <linearGradient id="dollarGrad" gradientUnits="userSpaceOnUse" x1="368" y1="302" x2="368" y2="434">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Contenedor squircle principal -->
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bgGrad)"/>
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#topGlow)"/>
+  <!-- Borde interior sutil -->
+  <rect x="33" y="33" width="446" height="446" rx="99" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="3.5"/>
+
+  <!-- Sombra suave de la cruz (pure SVG, sin <filter>, compatible con todos los conversores) -->
+  <g fill="#042f2e" fill-opacity="0.22" transform="translate(0, 11)">
+    <rect x="182" y="92" width="96" height="276" rx="26"/>
+    <rect x="92" y="182" width="276" height="96" rx="26"/>
+  </g>
+
+  <!-- Cruz de farmacia sin costuras -->
+  <g fill="url(#crossGrad)">
+    <rect x="182" y="92" width="96" height="276" rx="26"/>
+    <rect x="92" y="182" width="276" height="96" rx="26"/>
+  </g>
+
+  <!-- Detalle sutil central en la cruz -->
+  <rect x="206" y="206" width="48" height="48" rx="12" fill="#0d9488" fill-opacity="0.14"/>
+
+  <!-- Sombra suave de la insignia POS -->
+  <circle cx="368" cy="378" r="92" fill="#020617" fill-opacity="0.28"/>
+
+  <!-- Insignia circular de Punto de Venta (POS) abajo a la derecha -->
+  <g>
+    <circle cx="368" cy="368" r="86" fill="url(#badgeGrad)" stroke="#f8fafc" stroke-width="12"/>
+    <!-- Anillo interno sutil -->
+    <circle cx="368" cy="368" r="71" fill="none" stroke="#2dd4bf" stroke-opacity="0.28" stroke-width="2.5"/>
+
+    <!-- Símbolo $ vectorial puro (sin dependencia de fuentes del sistema) -->
+    <line x1="368" y1="304" x2="368" y2="432" stroke="url(#dollarGrad)" stroke-width="13" stroke-linecap="round"/>
+    <path
+      d="M 397 340
+         C 397 325, 384 317, 368 317
+         C 351 317, 338 326, 338 340
+         C 338 355, 351 362, 368 367
+         C 386 372, 400 380, 400 396
+         C 400 412, 386 421, 368 421
+         C 350 421, 337 412, 335 398"
+      fill="none"
+      stroke="url(#dollarGrad)"
+      stroke-width="15"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>
