@@ -1,0 +1,114 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme="journal_1"] {
+  --color-primary: 235 113 140;
+  --color-secondary: 51 170 170;
+  --color-success: 34 178 76;
+  --color-info: 51 102 153;
+  --color-warning: 245 153 37;
+  --color-danger: 245 72 0;
+  --color-bg: 246 247 249;
+  --color-card: 255 255 255;
+  --color-subtle: 241 243 245;
+  --color-border: 216 222 228;
+  --color-fg: 31 35 40;
+  --color-muted: 89 99 110;
+  --color-input-bg: 255 255 255;
+}
+
+[data-theme="darkly_1"] {
+  --color-primary: 55 90 127;
+  --color-secondary: 82 82 91;
+  --color-success: 0 188 140;
+  --color-info: 52 152 219;
+  --color-warning: 243 156 18;
+  --color-danger: 231 76 60;
+  --color-bg: 24 26 29;
+  --color-card: 34 37 42;
+  --color-subtle: 43 47 54;
+  --color-border: 54 59 68;
+  --color-fg: 243 244 246;
+  --color-muted: 156 163 175;
+  --color-input-bg: 42 46 53;
+}
+
+[data-theme="farma_claro"] {
+  --color-primary: 13 148 136;
+  --color-secondary: 100 116 139;
+  --color-success: 22 163 74;
+  --color-info: 2 132 199;
+  --color-warning: 217 119 6;
+  --color-danger: 220 38 38;
+  --color-bg: 241 245 249;
+  --color-card: 255 255 255;
+  --color-subtle: 248 250 252;
+  --color-border: 203 213 225;
+  --color-fg: 15 23 42;
+  --color-muted: 71 85 105;
+  --color-input-bg: 255 255 255;
+}
+
+[data-theme="farma_oscuro"] {
+  --color-primary: 20 184 166;
+  --color-secondary: 71 85 105;
+  --color-success: 34 197 94;
+  --color-info: 56 189 248;
+  --color-warning: 245 158 11;
+  --color-danger: 239 68 68;
+  --color-bg: 15 23 42;
+  --color-card: 30 41 59;
+  --color-subtle: 39 53 73;
+  --color-border: 51 65 85;
+  --color-fg: 248 250 252;
+  --color-muted: 148 163 184;
+  --color-input-bg: 15 23 42;
+}
+
+html,
+body {
+  background-color: rgb(var(--color-bg));
+  color: rgb(var(--color-fg));
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-surface-border bg-surface-card shadow-sm;
+  }
+
+  .input-field {
+    @apply w-full rounded-lg border border-surface-border bg-surface-input px-3 py-2.5 text-sm text-surface-fg placeholder:text-surface-muted focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/30;
+  }
+
+  .btn {
+    @apply inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-brand-primary text-white hover:brightness-110;
+  }
+
+  .btn-success {
+    @apply btn bg-brand-success text-white hover:brightness-110;
+  }
+
+  .btn-info {
+    @apply btn bg-brand-info text-white hover:brightness-110;
+  }
+
+  .btn-warning {
+    @apply btn bg-brand-warning text-white hover:brightness-110;
+  }
+
+  .btn-danger {
+    @apply btn bg-brand-danger text-white hover:brightness-110;
+  }
+
+  .btn-secondary {
+    @apply btn border border-surface-border bg-surface-subtle text-surface-fg hover:brightness-95;
+  }
+}
