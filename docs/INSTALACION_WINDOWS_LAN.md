@@ -158,25 +158,31 @@ La primera vez que se intenta entrar a *Actualizar los precios* o *Editar produc
 
 ---
 
-## Paso 5 — Preparación para el futuro Frontend Web (Next.js)
+## Paso 5 — Frontend Web Next.js (Mobile-First en Red Local)
 
-Cuando desarrolles el frontend en Next.js y lo hostees en la misma PC Principal (ej. puerto `3000`):
+El proyecto ya incluye el frontend web completo en la carpeta `web/` (Next.js 15 + TypeScript + Tailwind CSS) con todas las pantallas del POS de escritorio adaptadas a celular, tablet y PC.
 
-1. Editá `C:\Program Files\APP_FARMACIA\api\.env` en la PC Principal:
-   ```ini
-   CORS_ALLOW_ORIGINS=http://192.168.1.100:3000,http://localhost:3000
-   API_KEY=tu_api_key_secreta
+1. En la **PC Principal** (con Node.js 20+ instalado), configurá `web/.env.local`:
+   ```env
+   FASTAPI_INTERNAL_URL=http://127.0.0.1:8000
+   # FASTAPI_API_KEY=   (opcional, si activaste API_KEY en FastAPI)
    ```
-2. Reiniciá la tarea de la API:
+2. Compilá e iniciá el servidor web en el puerto `3000`:
    ```powershell
-   Stop-ScheduledTask -TaskName APP_FARMACIA_API
-   Start-ScheduledTask -TaskName APP_FARMACIA_API
+   cd web
+   npm install
+   npm run build
+   npm run start
    ```
-3. Abrí el puerto 3000 en el firewall:
+3. Abrí el puerto `3000` en el firewall de Windows:
    ```powershell
-   powershell -ExecutionPolicy Bypass -File .\configure_firewall.ps1 -IncludeNextJs
+   powershell -ExecutionPolicy Bypass -File .\scripts\windows\configure_firewall.ps1 -IncludeNextJs
    ```
-4. En Next.js apuntá las llamadas a `http://192.168.1.100:8000/api/v1` (documentación interactiva Swagger disponible en `http://192.168.1.100:8000/docs`).
+4. Desde cualquier celular, tablet o PC del local conectado al mismo switch/Wi-Fi, abrí:
+   - `http://192.168.1.100:3000` *(reemplazá por la IP fija de tu PC Principal)*.
+   - *(Como Next.js reenvía internamente `/api/proxy/*` hacia FastAPI, no requiere configurar CORS desde los celulares.)*
+
+*(Documentación interactiva Swagger de la API disponible en `http://192.168.1.100:8000/docs`.)*
 
 ---
 
