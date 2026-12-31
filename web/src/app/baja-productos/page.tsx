@@ -66,7 +66,7 @@ function DeactivateProductsContent() {
   }, [stalePreset, excludeNeverSold, showToast]);
 
   useEffect(() => {
-    const t = window.setTimeout(loadCatalog, 220);
+    const t = window.setTimeout(loadCatalog, 80);
     return () => window.clearTimeout(t);
   }, [loadCatalog]);
 

@@ -52,11 +52,11 @@ export default function PosSearchPage() {
     }
   }, [showToast]);
 
-  // Búsqueda con debounce de 220ms
+  // Búsqueda con debounce de 80ms
   useEffect(() => {
     const timer = window.setTimeout(() => {
       fetchProducts(search, alphabetical);
-    }, 220);
+    }, 80);
     return () => window.clearTimeout(timer);
   }, [search, alphabetical, fetchProducts]);
 

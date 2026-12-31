@@ -39,7 +39,7 @@ export default function NoStockPage() {
   }, [search, alphabetical, showToast]);
 
   useEffect(() => {
-    const t = window.setTimeout(loadNoStock, 220);
+    const t = window.setTimeout(loadNoStock, 80);
     return () => window.clearTimeout(t);
   }, [loadNoStock]);
 

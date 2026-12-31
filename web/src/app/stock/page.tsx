@@ -38,7 +38,7 @@ export default function AddStockPage() {
   }, [search, alphabetical, showToast]);
 
   useEffect(() => {
-    const t = window.setTimeout(loadProducts, 220);
+    const t = window.setTimeout(loadProducts, 80);
     return () => window.clearTimeout(t);
   }, [loadProducts]);
 

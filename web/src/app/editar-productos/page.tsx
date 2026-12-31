@@ -46,7 +46,7 @@ function EditProductsContent() {
   }, [search, alphabetical, includeInactive, showToast]);
 
   useEffect(() => {
-    const t = window.setTimeout(loadProducts, 220);
+    const t = window.setTimeout(loadProducts, 80);
     return () => window.clearTimeout(t);
   }, [loadProducts]);
 

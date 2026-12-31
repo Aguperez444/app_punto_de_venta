@@ -69,7 +69,7 @@ class MixinTableNavigation(ABC):
 
 class SearchTable(ttk.Frame):
     def __init__(self, parent: ttk.Frame|IHasTable, resolution_str: str, resolution: tuple, title: str,
-                 font_param: str = 'Calibri 24 bold', debounce_ms: int = 250,
+                 font_param: str = 'Calibri 24 bold', debounce_ms: int = 80,
                  handler: IHasTable | None = None, show_price_date: bool = False):
 
         super().__init__(parent)
