@@ -11,7 +11,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 _DEFAULT_THEME = "journal_1"
-_PROGRAM_VERSION = "2.1.0"
+_PROGRAM_VERSION = "2.1.1"
 
 
 def load_dotenv_if_present(search_dirs: list[Path] | None = None) -> Path | None:

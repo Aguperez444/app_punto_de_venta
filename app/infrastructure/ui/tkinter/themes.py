@@ -320,7 +320,20 @@ def register_custom_themes(style: Any, config_dir: Path | str | None = None) -> 
 
 
 def configure_app_styles(style: Any) -> None:
-    """Reaplica las fuentes personalizadas de botones después de cambiar de tema en ttkbootstrap."""
+    """
+    Construye de forma anticipada los estilos de botón del tema activo en ttkbootstrap
+    (que normalmente se crean de forma perezosa al instanciar el primer botón con `bootstyle=`)
+    y reaplica las fuentes en negrita usadas por el menú principal y botones de navegación.
+    """
+    try:
+        builder = style._get_builder()
+        for color in ("", "primary", "secondary", "success", "info", "warning", "danger"):
+            ttkstyle = "TButton" if not color else f"{color}.TButton"
+            if not style.style_exists_in_theme(ttkstyle):
+                builder.create_button_style(color)
+    except Exception as exc:
+        logger.debug("No se pudieron pre-construir estilos TButton en ttkbootstrap: %s", exc)
+
     style.configure("my.TButton", font="arial 12 bold")
     style.configure("danger.TButton", font="arial 11 bold")
     style.configure("success.TButton", font="arial 12 bold")

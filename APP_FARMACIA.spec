@@ -13,6 +13,9 @@ datas = [
 ]
 binaries = []
 hiddenimports = [
+    "logging.config",
+    "logging.handlers",
+    "configparser",
     "psycopg",
     "psycopg.pq",
     "sqlalchemy.dialects.postgresql.psycopg",
@@ -22,7 +25,7 @@ hiddenimports = [
     "PIL._tkinter_finder",
 ]
 
-for pkg in ("ttkbootstrap", "tkrouter", "psycopg_binary"):
+for pkg in ("ttkbootstrap", "tkrouter", "psycopg_binary", "alembic"):
     try:
         pkg_datas, pkg_binaries, pkg_hidden = collect_all(pkg)
         datas += pkg_datas

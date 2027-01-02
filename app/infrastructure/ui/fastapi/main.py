@@ -39,7 +39,7 @@ def create_app(container: AppContainer | None = None, *, run_migrations: bool = 
             "API REST para gestión de catálogo, precios, stock y ventas. "
             "Construida sobre la misma arquitectura hexagonal y casos de uso que la aplicación de escritorio."
         ),
-        version="2.1.0",
+        version="2.1.1",
         lifespan=lifespan,
     )
     app.state.container = app_container

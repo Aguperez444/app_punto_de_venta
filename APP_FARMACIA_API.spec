@@ -13,6 +13,9 @@ datas = [
 ]
 binaries = []
 hiddenimports = [
+    "logging.config",
+    "logging.handlers",
+    "configparser",
     "psycopg",
     "psycopg.pq",
     "sqlalchemy.dialects.postgresql.psycopg",
@@ -31,7 +34,7 @@ hiddenimports = [
     "app.infrastructure.ui.fastapi.main",
 ]
 
-for pkg in ("psycopg_binary", "fastapi", "starlette", "pydantic", "uvicorn"):
+for pkg in ("psycopg_binary", "fastapi", "starlette", "pydantic", "uvicorn", "alembic"):
     try:
         pkg_datas, pkg_binaries, pkg_hidden = collect_all(pkg)
         datas += pkg_datas

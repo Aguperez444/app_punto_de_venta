@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import os
 import sys
-from logging.config import fileConfig
 
 from alembic import context
+
+try:
+    from logging.config import fileConfig
+except ImportError:
+    fileConfig = None  # type: ignore[assignment]
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 if ROOT not in sys.path:
@@ -21,7 +25,7 @@ from sqlalchemy import text
 
 config = context.config
 
-if config.config_file_name is not None:
+if config.config_file_name is not None and fileConfig is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 from app.infrastructure.database.sqlalchemy.base import Base

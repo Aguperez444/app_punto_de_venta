@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import logging.config  # noqa: F401 - Requerido por migrations/env.py dentro de PyInstaller
 from pathlib import Path
 import sys
 

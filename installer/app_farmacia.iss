@@ -5,7 +5,7 @@
 ; Además solicita la IP fija de la PC Principal durante la instalación y genera client_defaults.json.
 
 #define MyAppName "APP_FARMACIA"
-#define MyAppVersion "2.1.0"
+#define MyAppVersion "2.1.1"
 #define MyAppPublisher "APP_FARMACIA"
 #define MyAppExeName "APP_FARMACIA.exe"
 
